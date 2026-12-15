@@ -1,0 +1,40 @@
+{
+  "name": "schoonmaakpiefjes",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "node scripts/check.mjs",
+    "usage": "uv run --project tools/usage-tracker usage-tracker report --project \"${npm_package_name}\"",
+    "badge": "uv run --project tools/usage-tracker usage-tracker badge \"${npm_package_name}\" --out .usage-badge",
+    "test:ui": "playwright test",
+    "test:host": "node scripts/check-host.mjs",
+    "tauri": "tauri",
+    "hook": "uv run --project tools/usage-tracker usage-tracker install-hook",
+    "test:tauri": "node scripts/check-tauri.mjs",
+    "test:ui:host": "playwright test -c playwright.host.config.ts",
+    "test:android": "node scripts/check-android.mjs"
+  },
+  "dependencies": {
+    "@tauri-apps/plugin-notification": "^2.8.1",
+    "git-as-backend": "github:barton-muller/git-as-backend#v0.5.3",
+    "idb-keyval": "^6.3.0",
+    "mtrl": "0.10.8",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@material-symbols/svg-400": "^0.40.0",
+    "@playwright/test": "^1.66.0",
+    "@tauri-apps/cli": "^2.13.1",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.2.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.5",
+    "vite-plugin-pwa": "^2.0.0"
+  }
+}

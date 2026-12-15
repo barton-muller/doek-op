@@ -1,0 +1,13 @@
+node_modules
+dist
+dev-dist
+*.local
+
+test-results/
+playwright-report/
+.usage-badge/.DS_Store
+dist-local/
+
+# Personal household files, kept local only
+/demo/
+/Doek op takenlijst en weekschema.pdf

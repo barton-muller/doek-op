@@ -1,0 +1,32 @@
+/* The stage is artwork: fixed colours, pixel fonts and hard shadows, deliberately not Material. Nothing here reads --mtrl-* tokens,
+   and nothing outside .stage-art should use these classes. */
+.stage-art { --art-ink: #100F0F; --art-paper: #FFFCF0; --art-gold: #AD8301; --art-green: #879A39; --art-grey: #B7B5AC; --art-mute: #6F6E69; --art-blue: #205EA6; }
+.stage-art .stage { position: relative; height: clamp(400px, calc(100dvh - 340px), 600px); border-radius: 18px; overflow: hidden; background: #3E1715; border: 6px solid var(--art-gold); box-shadow: 0 10px 30px rgba(0, 0, 0, .3); color: var(--art-ink); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+.stage-art .scene { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 16px; padding: 52px 40px 22px 36px; background: radial-gradient(ellipse 75% 55% at 50% 45%, #FFFCF0, #E6D9AE 70%, #A8864A); }
+.stage-art .card { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "pic pic" "title check"; align-items: center; justify-items: center; gap: 6px 8px; background: var(--art-paper); border: 3px solid var(--art-ink); box-shadow: 4px 4px 0 var(--art-ink); padding: 10px 12px; flex: 0 0 auto; }
+.stage-art .card canvas { grid-area: pic; image-rendering: pixelated; height: clamp(48px, 11dvh, 104px); aspect-ratio: 1; }
+.stage-art .card h2 { grid-area: title; justify-self: start; margin: 0; font-size: 17px; line-height: 1.2; font-weight: 700; overflow-wrap: anywhere; }
+.stage-art .card:not(.done) canvas { animation: art-bob 1.6s steps(4) infinite; }
+@keyframes art-bob { 50% { transform: translateY(-5px); } }
+.stage-art .check { grid-area: check; width: 56px; height: 56px; border-radius: 50%; border: 3px solid var(--art-ink); background: var(--art-green); box-shadow: 0 4px 0 var(--art-ink); display: grid; place-items: center; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.stage-art .check:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--art-ink); }
+.stage-art .check[hidden] { display: none; }
+.stage-art .card.done { background: #E6E4D9; }
+.stage-art .card.done h2 { text-decoration: line-through; color: var(--art-mute); }
+.stage-art .card.done canvas { filter: grayscale(1); opacity: .5; }
+.stage-art .card.done .check { background: var(--art-grey); transform: translateY(3px); box-shadow: 0 1px 0 var(--art-ink); cursor: default; }
+.stage-art .curtain { position: absolute; inset: 0; border: 0; padding: 0; background: none; width: 100%; z-index: 2; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.stage-art .curtain.open { pointer-events: none; }
+.stage-art .curtain canvas, .stage-art .valance { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.stage-art .curtain.wiggle canvas { animation: art-sway .5s steps(5); }
+@keyframes art-sway { 25% { transform: translateX(3px); } 75% { transform: translateX(-3px); } }
+.stage-art .hint { position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%); color: var(--art-paper); font: 700 15px ui-monospace, Menlo, Consolas, monospace; background: var(--art-ink); border: 3px solid #D0A215; box-shadow: 4px 4px 0 rgba(0, 0, 0, .5); padding: 10px 16px; white-space: nowrap; animation: art-pulse 1.8s steps(6) infinite; }
+@keyframes art-pulse { 50% { scale: 1.06; } }
+.stage-art .curtain.open .hint { opacity: 0; }
+.stage-art .valance { position: absolute; left: 0; top: 0; height: 54px; z-index: 3; pointer-events: none; }
+.stage-art .party { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 200; pointer-events: none; }
+.stage-art .yay { position: fixed; inset: 0; z-index: 201; display: grid; place-items: center; pointer-events: none; }
+.stage-art .yay[hidden], .stage-art .party[hidden] { display: none; }
+.stage-art .yay span { font-size: clamp(38px, 12vw, 58px); font-weight: 900; color: var(--art-paper); text-shadow: 0 4px 0 var(--art-blue), 3px 0 0 var(--art-blue), -3px 0 0 var(--art-blue), 0 -3px 0 var(--art-blue), 0 9px 18px rgba(0, 0, 0, .45); animation: art-pop .6s cubic-bezier(.2, 2, .4, 1) both; text-align: center; }
+@keyframes art-pop { from { transform: scale(.2) rotate(-12deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .stage-art *, .stage-art *::before, .stage-art *::after { animation: none !important; transition: none !important; } }
