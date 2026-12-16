@@ -17,21 +17,16 @@ import 'mtrl/elements/css/split-button';
 import 'mtrl/elements/css/text-field';
 import 'mtrl/elements/css/toolbar';
 import 'mtrl/elements/css/top-app-bar';
+import './shell.css';
 import './styles.css';
 import { App } from './App';
-import { BRAND } from './brand';
 import { StoreProvider } from './store';
+import { startAppearance } from './theme';
 
 // Register only the components the app uses. Each one also needs its stylesheet import above.
 [defineBadge, defineButton, defineCheckbox, defineDialog, defineFab, defineIconButton, defineList, defineMenu, defineNavigationRail, defineRadios, defineSelect, defineSplitButton, defineTextField, defineToolbar, defineTopAppBar].forEach((d) => d());
 
-// The theme is chosen on the root element: data-theme picks the colours, data-theme-mode follows the system light or dark setting.
-// To offer another theme, import its stylesheet above (mtrl/themes/<name>) and set data-theme to its name.
-const root = document.documentElement;
-const dark = matchMedia('(prefers-color-scheme: dark)');
-const applyMode = () => { root.dataset.themeMode = dark.matches ? 'dark' : 'light'; };
-root.dataset.theme = BRAND.theme;
-applyMode();
-dark.addEventListener('change', applyMode);
+// Theme, light or dark and contrast: see src/theme.ts. The default theme (BRAND.theme) is imported above; the rest load when chosen.
+startAppearance();
 
 createRoot(document.getElementById('root')!).render(<StoreProvider><App /></StoreProvider>);

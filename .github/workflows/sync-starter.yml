@@ -1,0 +1,38 @@
+# Opens a pull request when a newer release of md3-git-app-starter exists. Managed by the starter (docs/UPDATING.md).
+# One-time repo setting: Settings, Actions, General, "Allow GitHub Actions to create and approve pull requests" (scripts/setup-release.sh turns it on).
+name: Sync starter
+on:
+  schedule:
+    - cron: '23 6 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Sync
+        run: node scripts/sync-starter.mjs --summary "$RUNNER_TEMP/summary.md"
+      - name: Pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then echo "Up to date."; exit 0; fi
+          version=$(node -p "require('./.starter.json').version")
+          npm install --no-audit --no-fund >/dev/null
+          branch="starter-sync/$version"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$branch"
+          git add -A
+          git commit -m "Sync with starter $version"
+          git push --force origin "$branch"
+          if [ -z "$(gh pr list --head "$branch" --state open --json number -q '.[0].number')" ]; then
+            gh pr create --head "$branch" --base "${{ github.event.repository.default_branch }}" --title "Sync with starter $version" --body-file "$RUNNER_TEMP/summary.md"
+          else
+            gh pr edit "$branch" --body-file "$RUNNER_TEMP/summary.md"
+          fi

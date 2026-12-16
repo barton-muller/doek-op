@@ -16,11 +16,17 @@
     "hook": "uv run --project tools/usage-tracker usage-tracker install-hook",
     "test:tauri": "node scripts/check-tauri.mjs",
     "test:ui:host": "playwright test -c playwright.host.config.ts",
-    "test:android": "node scripts/check-android.mjs"
+    "test:android": "node scripts/check-android.mjs",
+    "screenshots": "node scripts/screenshots.mjs",
+    "sync:starter": "node scripts/sync-starter.mjs",
+    "rename": "node scripts/rename.mjs"
   },
   "dependencies": {
+    "@fabianlars/tauri-plugin-oauth": "^2.1.0",
+    "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-notification": "^2.8.1",
-    "git-as-backend": "github:barton-muller/git-as-backend#v0.5.3",
+    "@tauri-apps/plugin-opener": "^2.7.3",
+    "git-as-backend": "github:barton-muller/git-as-backend#v0.6.0",
     "idb-keyval": "^6.3.0",
     "mtrl": "0.10.8",
     "react": "^19.3.1",
