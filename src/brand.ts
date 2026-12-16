@@ -5,7 +5,7 @@ export const BRAND = {
   tagline: 'Elke dag twee kleine schoonmaaktaken voor twee huisgenoten, bewaard in een git-repo van jullie.',
   storage: 'doekop', // prefix for this app's browser storage
   folder: 'doekop', // folder inside the data repo
-  repo: 'https://github.com/barton-muller/schoonmaakpiefjes',
+  repo: 'https://github.com/barton-muller/doek-op',
   theme: 'forest',
   tokenGuide: 'https://github.com/barton-muller/git-as-backend/blob/main/docs/OAUTH-APPS.md#access-tokens',
   auth: {

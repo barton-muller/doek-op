@@ -1,4 +1,4 @@
-# Doek op (schoonmaakpiefjes)
+# Doek op
 
 Speelse schoonmaak-app voor twee huisgenoten: een rood pixelart-gordijn, elke dag twee kleine taken. Gebouwd op de [md3-git-app-starter](../md3-git-app-starter): React, Vite, Material 3 (mtrl) voor het kader, git-as-backend voor de data, PWA plus optionele Tauri-app voor Android.
 
