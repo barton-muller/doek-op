@@ -8,6 +8,7 @@ import { useStore } from '../store';
 import { Section } from '../ui';
 import { useConnect } from './connect/useConnect';
 import { ConnectSteps } from './connect/ConnectSteps';
+import { Appearance } from './settings/Appearance';
 
 function Notifications() {
   const [prefs, setPrefs] = usePrefs();
@@ -51,6 +52,7 @@ export function Settings() {
         {me && <m-button variant="outlined" onClick={forget}>Ik ben iemand anders</m-button>}
       </Section>
       <Section title="Meldingen"><Notifications /></Section>
+      <Appearance labels={{ title: 'Uiterlijk', theme: 'Thema', mode: 'Licht of donker', contrast: 'Contrast', words: { system: 'Systeem', light: 'Licht', dark: 'Donker', standard: 'Standaard', medium: 'Gemiddeld', high: 'Hoog' } }} />
       <Section title="Geluid">
         <div className="row"><m-checkbox checked={prefs.sound} onChange={(e: any) => setPrefs({ sound: !!e.target.checked })}>Geluid bij gordijn en afvinken</m-checkbox></div>
       </Section>

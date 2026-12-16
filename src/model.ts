@@ -58,3 +58,20 @@ export function mergeFile(path: string, base: string | undefined, local: string 
 
 export const id = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
 export const live = <T extends Rec>(r: Record<string, T>) => Object.values(r).filter((x) => !x.deleted);
+
+// Written to the data folder so people and AI agents know the format. Update it when you change the kinds above.
+export const DATA_README = `# Data folder
+
+Written by the app. Each file holds one kind of record as JSON, keyed by id.
+
+- \`tasks.json\`: \`{ title, icon, repeat: { every, unit }, due: "YYYY-MM-DD", created, project?, rooms?, today?, assignee?, done?, doneBy?, next? }\`.
+  A repeating task is finished by setting \`done\` (epoch ms) and \`doneBy\`, and adding a new record for the next time.
+- \`rooms.json\`: \`{ name }\`
+- \`people.json\`: \`{ name }\`
+
+Every record also has \`id\` (its key) and \`updatedAt\` (epoch milliseconds). When you edit by hand or with a script:
+
+1. Set \`updatedAt\` to now on every record you change. The newest \`updatedAt\` wins when devices merge.
+2. Never remove a record. Set \`"deleted": true\` and bump \`updatedAt\`, so the delete reaches other devices.
+3. Keep ids unique across the file.
+`;

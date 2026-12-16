@@ -1,0 +1,124 @@
+# Builds the Android APK (signed) and the macOS DMG and attaches them to a GitHub Release, when package.json's version changes on
+# main. "Run workflow" with publish off builds both and keeps them as workflow artifacts only (a dry run).
+# Secrets: ANDROID_KEYSTORE_BASE64 (base64 of the .jks), ANDROID_KEY_PASSWORD (store and key password), ANDROID_KEY_ALIAS. Set them with scripts/setup-release.sh.
+name: Release
+on:
+  push:
+    branches: [main]
+    paths: [package.json]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a GitHub Release (otherwise only keep the files as artifacts)
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency: release
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.v.outputs.go }}
+      version: ${{ steps.v.outputs.version }}
+      publish: ${{ steps.v.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 2 }
+      - id: v
+        run: |
+          version=$(node -p "require('./package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"; echo "publish=${{ inputs.publish }}" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          prev=$(git show HEAD^:package.json 2>/dev/null | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).version" || echo none)
+          if [ "$version" != "$prev" ] && ! git ls-remote --exit-code --tags origin "v$version" >/dev/null 2>&1; then
+            echo "go=true" >> "$GITHUB_OUTPUT"; echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=false" >> "$GITHUB_OUTPUT"; echo "publish=false" >> "$GITHUB_OUTPUT"; echo "version unchanged ($prev -> $version) or already released"
+          fi
+
+  macos:
+    needs: check
+    if: needs.check.outputs.go == 'true'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with: { workspaces: src-tauri }
+      - run: npm ci
+      - run: npm run tauri build -- --bundles dmg
+      - name: Name the file
+        run: |
+          mkdir -p out
+          for f in src-tauri/target/release/bundle/dmg/*.dmg; do cp "$f" "out/${{ github.event.repository.name }}-${{ needs.check.outputs.version }}-macos-arm64.dmg"; done
+      - uses: actions/upload-artifact@v4
+        with: { name: macos-dmg, path: out/*.dmg, if-no-files-found: error }
+
+  android:
+    needs: check
+    if: needs.check.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: SDK, NDK
+        run: |
+          SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+          yes | "$SDKM" --licenses >/dev/null || true
+          "$SDKM" "cmdline-tools;latest" >/dev/null
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$SDKM" --list 2>/dev/null | grep -E "platforms;android-3[67]|ndk;30" | head
+          "$SDKM" "platforms;android-37.0" "ndk;30.0.16248370" >/dev/null
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: "aarch64-linux-android" }
+      - uses: swatinem/rust-cache@v2
+        with: { workspaces: src-tauri }
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('src-tauri/gen/android/**/*.gradle*', 'src-tauri/gen/android/gradle/wrapper/gradle-wrapper.properties') }}
+      - run: npm ci
+      - name: Signing key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          [ -n "$KEYSTORE" ] || { echo "ANDROID_KEYSTORE_BASE64 secret is missing"; exit 1; }
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.jks"
+          printf 'storeFile=%s\npassword=%s\nkeyAlias=%s\n' "$RUNNER_TEMP/release.jks" "$PASSWORD" "$ALIAS" > src-tauri/gen/android/app/keystore.properties
+      - name: Build APK
+        run: |
+          export NDK_HOME="$ANDROID_HOME/ndk/30.0.16248370"
+          npm run tauri android build -- --apk --target aarch64
+      - name: Name the file
+        run: |
+          mkdir -p out
+          apk=$(find src-tauri/gen/android/app/build/outputs/apk -name '*release*.apk' | head -1)
+          [ -n "$apk" ] || { echo "no release APK"; exit 1; }
+          cp "$apk" "out/${{ github.event.repository.name }}-${{ needs.check.outputs.version }}-android.apk"
+      - uses: actions/upload-artifact@v4
+        with: { name: android-apk, path: out/*.apk, if-no-files-found: error }
+
+  release:
+    needs: [check, macos, android]
+    if: needs.check.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.check.outputs.version }}
+        run: |
+          gh release create "$TAG" out/* -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" --generate-notes
