@@ -27,7 +27,9 @@
 .item-icon.sprite canvas { width: 32px; height: 32px; image-rendering: pixelated; }
 m-select { display: block; width: 100%; margin-bottom: 12px; }
 .row m-checkbox { flex: 1; }
-.pick-list { max-height: 45dvh; overflow-y: auto; }/* Vandaag fills the screen between the top bar and the navigation and never scrolls. */
+.pick-list { max-height: 45dvh; overflow-y: auto; }
+
+/* Vandaag fills the screen between the top bar and the navigation and never scrolls. */
 .content:has(.today) { padding: 68px 10px calc(var(--bar-h) + 8px + env(safe-area-inset-bottom)); height: 100dvh; overflow: hidden; }
 .content:has(.today) main { height: 100%; max-width: none; }
 .today { height: 100%; }
