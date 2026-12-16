@@ -75,7 +75,7 @@ export function SignedOut({ c }: { c: Connect }) {
     try { setCfg(await connectWithToken(f.url, f.token, f.branch)); setToken(false); } catch (e: any) { setErr(e.message); }
     setBusy(false);
   };
-  if (configured(cfg) && !cfg.provider) {
+  if (configured(cfg) && cfg.kind !== 'gacb' && !cfg.provider) {
     return (
       <div className="acct">
         <span className="avatar"><Ico n="key" /></span>

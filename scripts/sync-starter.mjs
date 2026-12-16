@@ -3,6 +3,7 @@
 //   node scripts/sync-starter.mjs                 update to the newest starter release
 //   node scripts/sync-starter.mjs --ref v0.3.0    a specific tag or branch
 //   node scripts/sync-starter.mjs --dry           show what would change, write nothing
+//   node scripts/sync-starter.mjs --check        exit 1 if a managed file differs from the version recorded in .starter.json (local edits)
 //   node scripts/sync-starter.mjs --summary FILE  also write the report as Markdown (used for the pull request text)
 // First time in an app that predates this script:
 //   curl -fsSL https://raw.githubusercontent.com/barton-muller/md3-git-app-starter/main/scripts/sync-starter.mjs -o scripts/sync-starter.mjs && node scripts/sync-starter.mjs
@@ -14,7 +15,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 
 const arg = (n) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : undefined; };
-const dry = process.argv.includes('--dry');
+const check = process.argv.includes('--check');
+const dry = process.argv.includes('--dry') || check;
 const STATE = '.starter.json';
 if (!existsSync('package.json')) { console.error('Run this from the root of the app (no package.json here).'); process.exit(1); }
 const state = existsSync(STATE) ? JSON.parse(readFileSync(STATE, 'utf8')) : {};
@@ -24,7 +26,7 @@ const git = (...a) => execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore
 const semver = (t) => t.replace(/^v/, '').split('.').map(Number);
 const cmp = (a, b) => { const x = semver(a), y = semver(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
 
-let ref = arg('ref');
+let ref = arg('ref') ?? (check ? state.version : undefined);
 if (!ref) {
   const tags = git('ls-remote', '--tags', '--refs', repo).split('\n').map((l) => l.split('refs/tags/')[1]).filter((t) => /^v\d+\.\d+\.\d+$/.test(t ?? ''));
   if (!tags.length) { console.error('No starter release found at ' + repo); process.exit(1); }
@@ -111,6 +113,11 @@ try {
     (differ.length ? `\n**Differ from the starter, not touched.** Look at these by hand if the release notes mention them:\n${differ.map((x) => `- ${x}`).join('\n')}\n` : '') +
     (changed.length + added.length + pjChanges.length === 0 ? '\nAlready up to date.\n' : '\nRun \`npm install\` and \`npm test\`, then check the app. Release notes: ' + repo.replace(/\.git$/, '') + '/releases\n');
   console.log((dry ? '[dry run] ' : '') + md);
+  if (check) {
+    const bad = [...changed, ...added];
+    console.log(bad.length ? `Managed files differ from starter ${ref}. Do not edit them in the app: change the starter, or add them to .starter-ignore.` : `Managed files match starter ${ref}.`);
+    if (bad.length) process.exitCode = 1;
+  }
   const out = arg('summary');
   if (out) writeFileSync(out, md);
 } finally { rmSync(tmp, { recursive: true, force: true }); }

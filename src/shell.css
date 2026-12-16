@@ -1,4 +1,6 @@
 /* Shared shell styles (layout, bars, cards, sync steps). Managed by the starter: do not edit in an app, put app styles in styles.css. */
+/* Everything below is in the `shell` layer, so any rule in styles.css (unlayered) overrides it whatever its specificity. */
+@layer shell {
 :root {
   --bar-h: 72px;
   --rail-w: 88px;
@@ -21,7 +23,11 @@ main { max-width: 720px; margin: 0 auto; }
 m-top-app-bar { z-index: 80; background: var(--mtrl-sys-color-surface); } /* keeps scrolled content (buttons, radios) behind the bar */
 m-fab { position: fixed; right: 16px; bottom: calc(var(--bar-h) + 16px + env(safe-area-inset-bottom)); z-index: 2; }
 m-textfield { display: block; width: 100%; margin-bottom: 12px; }
-.dialog-body { min-width: min(320px, 70vw); padding-top: 8px; }
+.dialog-body { min-width: min(320px, 70vw); padding-top: 8px; max-height: 60vh; overflow-y: auto; }
+/* The actions slot's own wrapper div (see Dialog.tsx) sits inside m-dialog's footer, which only applies its
+   flex gap to its own direct children — so the wrapper needs the same layout itself, or multiple buttons
+   render with no gap and their pill shapes visually collide. */
+[slot='actions'] { display: flex; align-items: center; gap: 8px; }
 .actions { display: flex; align-items: center; gap: 4px; }
 
 .sync { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 0; border-radius: 999px; background: none; font-size: 13px; color: var(--mtrl-sys-color-on-surface-variant); cursor: pointer; }
@@ -81,3 +87,4 @@ m-list { --mtrl-list-bg: transparent; background: transparent; }
 .actgrid > m-button { display: flex; width: 100%; }
 .actgrid > m-button::part(button) { width: 100%; justify-content: center; }
 .sub { margin-top: 16px; }
+}

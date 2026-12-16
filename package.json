@@ -19,7 +19,9 @@
     "test:android": "node scripts/check-android.mjs",
     "screenshots": "node scripts/screenshots.mjs",
     "sync:starter": "node scripts/sync-starter.mjs",
-    "rename": "node scripts/rename.mjs"
+    "rename": "node scripts/rename.mjs",
+    "test:gacb": "node scripts/check-gacb.mjs",
+    "check:starter": "node scripts/check-starter.mjs"
   },
   "dependencies": {
     "@fabianlars/tauri-plugin-oauth": "^2.1.0",

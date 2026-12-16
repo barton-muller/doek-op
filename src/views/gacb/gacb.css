@@ -1,0 +1,13 @@
+/* Styles for the gacb share UI (ShareSteps.tsx). Managed by the starter, imported by ShareSteps.tsx. */
+@layer shell {
+  /* gacb share links */
+  .share-link { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+  .share-link-text { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 13px; padding: 8px 12px; border-radius: var(--mtrl-sys-shape-corner-small, 8px); background: var(--mtrl-sys-color-surface-container-high); color: var(--mtrl-sys-color-on-surface); }
+  .grant-kind { margin-top: 8px; padding: 8px 12px; border-radius: var(--mtrl-sys-shape-corner-small, 8px); background: var(--mtrl-sys-color-surface-container-high); }
+  .grant-kind-label { font-weight: 500; margin-bottom: 4px; }
+  .grant-kind-boxes { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+  .owned-shares { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 16px; }
+  .owned-share { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: var(--mtrl-sys-shape-corner-medium, 12px); background: var(--mtrl-sys-color-surface-container-high); }
+  .owned-share-info { min-width: 0; }
+  .owned-share-actions { display: flex; align-items: center; gap: 4px; flex: none; }
+}
