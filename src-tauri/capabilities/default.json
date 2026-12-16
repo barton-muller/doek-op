@@ -7,6 +7,9 @@
   ],
   "permissions": [
     "core:default",
-    "notification:default"
+    "notification:default",
+    "opener:default",
+    "oauth:allow-start",
+    "oauth:allow-cancel"
   ]
 }
