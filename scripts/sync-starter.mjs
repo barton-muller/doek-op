@@ -105,7 +105,7 @@ try {
     }
   }
 
-  if (!dry) writeFileSync(STATE, JSON.stringify({ repo, version: ref, commit: sha }, null, 2) + '\n');
+  if (!dry) writeFileSync(STATE, JSON.stringify({ ...state, repo, version: ref, commit: sha }, null, 2) + '\n');
 
   const list = (t, a) => (a.length ? `\n**${t}** (${a.length})\n${a.map((x) => `- ${x}`).join('\n')}\n` : '');
   const md = `Starter ${state.version ?? '(first sync)'} -> **${ref}** (${sha}) from ${repo.replace(/\.git$/, '')}\n` +
@@ -115,6 +115,7 @@ try {
   console.log((dry ? '[dry run] ' : '') + md);
   if (check) {
     const bad = [...changed, ...added];
+    for (const f of bad) console.log(`DRIFT ${f}`);
     console.log(bad.length ? `Managed files differ from starter ${ref}. Do not edit them in the app: change the starter, or add them to .starter-ignore.` : `Managed files match starter ${ref}.`);
     if (bad.length) process.exitCode = 1;
   }

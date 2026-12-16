@@ -1,5 +1,6 @@
 # Builds the Android APK (signed) and the macOS DMG and attaches them to a GitHub Release, when package.json's version changes on
 # main. "Run workflow" with publish off builds both and keeps them as workflow artifacts only (a dry run).
+# Platforms: both by default. An app that ships one sets the repository variable RELEASE_PLATFORMS to `android` or `macos` (never edit this file).
 # Secrets: ANDROID_KEYSTORE_BASE64 (base64 of the .jks), ANDROID_KEY_PASSWORD (store and key password), ANDROID_KEY_ALIAS. Set them with scripts/setup-release.sh.
 name: Release
 on:
@@ -41,7 +42,7 @@ jobs:
 
   macos:
     needs: check
-    if: needs.check.outputs.go == 'true'
+    if: needs.check.outputs.go == 'true' && contains(vars.RELEASE_PLATFORMS || 'android macos', 'macos')
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -61,7 +62,7 @@ jobs:
 
   android:
     needs: check
-    if: needs.check.outputs.go == 'true'
+    if: needs.check.outputs.go == 'true' && contains(vars.RELEASE_PLATFORMS || 'android macos', 'android')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -112,7 +113,7 @@ jobs:
 
   release:
     needs: [check, macos, android]
-    if: needs.check.outputs.publish == 'true'
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') && needs.check.outputs.publish == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
