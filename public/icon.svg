@@ -1,1 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#3f4f2f"/><g fill="none" stroke="#fbfaf3" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"><path d="M120 176l36 36 64-72"/><path d="M120 332l36 36 64-72"/><path d="M276 184h120M276 340h120"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#7f1d1d"/>
+  <rect x="190" y="150" width="132" height="262" fill="#f6e7b4"/>
+  <polygon points="256,236 269,266 302,268 277,289 286,321 256,303 226,321 235,289 210,268 243,266" fill="#d4a017"/>
+  <path d="M96 146H202Q168 280 202 412H96Z" fill="#c62828"/>
+  <path d="M416 146H310Q344 280 310 412H416Z" fill="#c62828"/>
+  <g stroke="#7f1d1d" stroke-width="6" opacity=".55" fill="none">
+    <path d="M128 150Q112 280 128 412"/><path d="M160 150Q140 280 160 412"/>
+    <path d="M384 150Q400 280 384 412"/><path d="M352 150Q372 280 352 412"/>
+  </g>
+  <rect x="80" y="104" width="352" height="44" rx="8" fill="#d4a017"/>
+  <g fill="#d4a017"><circle cx="102" cy="148" r="22"/><circle cx="146" cy="148" r="22"/><circle cx="190" cy="148" r="22"/><circle cx="234" cy="148" r="22"/><circle cx="278" cy="148" r="22"/><circle cx="322" cy="148" r="22"/><circle cx="366" cy="148" r="22"/><circle cx="410" cy="148" r="22"/></g>
+</svg>

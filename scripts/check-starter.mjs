@@ -2,6 +2,7 @@
 // Does this repo meet the starter's requirements? See docs/REQUIREMENTS.md. Run: npm run check:starter
 // FAIL = a requirement is not met (exit code 1). warn = worth a look. Skip a check by listing its id in .starter.json: { "skipChecks": ["readme"] }.
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readFileSync, readdirSync, readlinkSync, statSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 
@@ -45,6 +46,23 @@ if (!isStarter) {
   need('repo', repoName === pkg.name, `brand repo "${repoName}" matches package name`);
 }
 
+// 3b. App icon: the app's own, in every place a user sees it
+const STARTER_ICONS = { // sha256 of the starter's own artwork; an app must not ship these
+  'public/icon-512.png': '88f785c789379a80a05739f65a07a224a67649ec6711535d87d9188f81fe7094',
+  'public/icon.svg': '94d80d3ad5d65c5b05e695f474ff7bb388c093e3647bd18b74fcdce1c61ef0fc',
+  'src-tauri/icons/icon.png': 'debf67ba2940574ca1ba929f77ac72937620cdb1c65ca91421e104e76b7489b5',
+  'src-tauri/gen/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png': 'bf72b9898a2493a1bb55915edd89ea7b5d17ade4c5cc5c1e5d12ce77f83042b1',
+};
+const sha = (p) => createHash('sha256').update(readFileSync(p)).digest('hex');
+const iconFiles = ['public/icon.svg', 'public/icon-192.png', 'public/icon-512.png', 'public/apple-touch-icon.png'];
+if (existsSync('src-tauri/tauri.conf.json')) iconFiles.push('src-tauri/icons/icon.png', 'src-tauri/icons/icon.icns', 'src-tauri/icons/icon.ico', 'src-tauri/gen/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_foreground.png', 'src-tauri/gen/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml');
+const noIcon = iconFiles.filter((f) => !existsSync(f));
+need('icons', !noIcon.length, noIcon.length ? `icon files missing: ${noIcon.join(', ')} (npx tauri icon public/icon-512.png makes the Tauri and Android ones)` : 'icon files present');
+if (!isStarter) {
+  const same = Object.entries(STARTER_ICONS).filter(([f, h]) => existsSync(f) && sha(f) === h).map(([f]) => f);
+  need('own-icon', !same.length, same.length ? `still the starter's icon: ${same.join(', ')}. Make the app's own, then run npx tauri icon public/icon-512.png` : 'the app has its own icon');
+}
+
 // 4. Tauri shell (only when the app has one)
 if (existsSync('src-tauri/tauri.conf.json')) {
   const c = json('src-tauri/tauri.conf.json');
@@ -78,14 +96,14 @@ if (!isStarter && existsSync('README.md')) {
   const r = read('README.md');
   const heads = ['## Install', '## Your data', '## Features', '## About this project', '## For developers', '## Licence'].filter((h) => !r.includes(h));
   need('readme', !heads.length && !/\{\{/.test(r), heads.length ? `README.md lacks: ${heads.join(', ')}` : /\{\{/.test(r) ? 'README.md still has {{placeholders}}' : 'README.md follows the template');
-  hint('badges', /actions\/workflows\/deploy\.yml/.test(r) && /usage-badge\/tokens\.json/.test(r), 'README has the deploy and Claude usage badges');
+  hint('badges', /actions\/workflows\/deploy\.yml/.test(r) && /usage-badge(\/|%2F)tokens\.json/.test(r), 'README has the deploy and Claude usage badges');
   hint('readme-image', /docs\/img\//.test(r), 'README shows screenshots from docs/img/');
 }
 
 // 7. Managed files are unchanged (not for the starter itself)
 if (!isStarter && state.version) {
   try { execFileSync('node', ['scripts/sync-starter.mjs', '--check'], { stdio: 'pipe' }); out('ok', 'managed', `managed files match starter ${state.version}`); }
-  catch (e) { if (!skip.has('managed')) { out('FAIL', 'managed', 'managed files were edited locally:'); console.log(String(e.stdout).split('\n').filter((l) => l.startsWith('- ')).join('\n')); failed++; } }
+  catch (e) { if (!skip.has('managed')) { out('FAIL', 'managed', 'managed files were edited locally:'); console.log(String(e.stdout).split('\n').filter((l) => l.startsWith('DRIFT ')).map((l) => `     ${l.slice(6)}`).join('\n')); failed++; } }
 }
 
 console.log(failed ? `\n${failed} requirement(s) not met. See docs/REQUIREMENTS.md.` : '\nAll requirements met.');
