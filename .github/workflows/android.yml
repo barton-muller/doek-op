@@ -36,11 +36,12 @@ jobs:
           jq --arg v "$V" '.version=$v' src-tauri/tauri.conf.json > /tmp/t.json && mv /tmp/t.json src-tauri/tauri.conf.json
       - name: Build release APK
         env:
-          NDK_HOME: ${{ env.ANDROID_NDK_HOME }}
           VITE_GH_CLIENT_ID: ${{ vars.VITE_GH_CLIENT_ID }}
           VITE_GH_RELAY: ${{ vars.VITE_GH_RELAY }}
           VITE_GH_APP_SLUG: ${{ vars.VITE_GH_APP_SLUG }}
-        run: npx tauri android build --apk --target aarch64
+        run: |
+          export NDK_HOME="$ANDROID_NDK_HOME"
+          npx tauri android build --apk --target aarch64
       - name: Sign
         env:
           KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
