@@ -1,32 +1,48 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Dialog } from '../Dialog';
+import { useMe } from '../me';
 import type { Task } from '../model';
-import { DAILY, PER_ROOM, claims, dailyTasks, dateKey, extraTask, finish, isFinished, keyToDate, label, otherRooms, people, ranked, roomName, roomsOf, unfinish } from '../plan';
+import { DAILY, FREQ, KINDS, PER_ROOM, claims, dailyTasks, dateKey, extraTask, finish, freqOf, isFinished, keyToDate, label, moreRooms, openTasks, ranked, roomName, unfinish } from '../plan';
 import { usePrefs } from '../prefs';
 import { useStore } from '../store';
-import { Stage, type StageCard, type StageHandle } from '../stage/Stage';
+import { Stage, type DockButton, type StageCard, type StageHandle } from '../stage/Stage';
 
 const asRecs = (ts: Task[]) => ts.map((rec) => ({ kind: 'tasks' as const, rec }));
-const longDate = (d: string) => keyToDate(d).toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' });
+const short = (d: string) => keyToDate(d).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' });
 
-interface Undo { me: string; day: string; items: { id: string; claim: { today?: string; assignee?: string } }[] }
+// One entry per task finished today on this device, newest last: "Toch niet gedaan" takes back only the last one.
+interface Undo { id: string; claim: { today?: string; assignee?: string } }
+type Sheet = 'rooms' | 'other' | null;
+
+function NameCard() {
+  const { setName } = useMe();
+  const [name, setN] = useState('');
+  return (
+    <section className="card">
+      <h2>Wie ben jij?</h2>
+      <p className="line">Typ je naam. Dit blijft op dit toestel en later pas je hem aan in Instellingen.</p>
+      <m-textfield label="Jouw naam" variant="outlined" maxlength={20} value={name} onInput={(e: any) => setN(e.target.value)} onKeyDown={(e: any) => e.key === 'Enter' && setName(name)} />
+      <m-button variant="filled" disabled={name.trim() ? undefined : true} onClick={() => setName(name)}>Verder</m-button>
+    </section>
+  );
+}
 
 export function Today() {
   const { state, putMany } = useStore();
-  const [prefs, setPrefs] = usePrefs();
+  const { me } = useMe();
+  const [prefs] = usePrefs();
   const [day, setDay] = useState(() => dateKey(new Date()));
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState<string[]>([]);
-  const [undo, setUndo] = useState<Undo | null>(null);
-  const [sheet, setSheet] = useState<string | null>(null); // icon of the per-room task being ticked off for more rooms
+  const [undos, setUndos] = useState<Undo[]>([]);
+  const [sheet, setSheet] = useState<Sheet>(null);
   const [picked, setPicked] = useState<string[]>([]);
+  const [query, setQuery] = useState('');
   const busy = useRef(false);
   const stage = useRef<StageHandle>(null);
   const live = useRef(state);
   live.current = state;
-
-  const who = people(state);
-  const me = who.find((p) => p.id === prefs.me)?.id;
+  const meId = me?.id;
 
   // A new day, or coming back to the app: close the curtain and look at today again.
   useEffect(() => {
@@ -34,95 +50,98 @@ export function Today() {
     document.addEventListener('visibilitychange', on);
     return () => document.removeEventListener('visibilitychange', on);
   }, []);
-  useEffect(() => { setOpen(false); setUndo(null); }, [me]);
+  useEffect(() => { setOpen(false); setUndos([]); }, [meId, day]);
 
-  const openClaims = useCallback(() => (me ? claims(live.current, me, day).filter((t) => !t.done) : []), [me, day]);
+  const openClaims = useCallback(() => (meId ? claims(live.current, meId, day).filter((t) => !t.done) : []), [meId, day]);
 
-  if (!me) {
-    return (
-      <section className="card">
-        <h2>Wie ben jij?</h2>
-        <p className="line">Dit staat alleen op dit toestel. Namen verander je in Instellingen.</p>
-        <div className="actions-row">{who.map((p) => <m-button key={p.id} variant="filled" onClick={() => setPrefs({ me: p.id })}>{p.name}</m-button>)}</div>
-      </section>
-    );
-  }
+  if (!me) return <NameCard />;
 
-  const mine = claims(state, me, day);
+  const mine = claims(state, me.id, day);
   const done = mine.filter((t) => t.done);
-  const finished = isFinished(state, me, day);
-  const hint = finished ? 'Klaar voor vandaag' : done.length ? 'Nog even!' : 'Tik voor je taken';
-  const cards: StageCard[] = shown.map((id) => state.tasks[id]).filter(Boolean).map((t) => ({ id: t.id, title: label(state, t), icon: t.icon, done: !!t.done }));
+  const finished = isFinished(state, me.id, day);
+  const hint = done.length ? 'Nog even!' : 'Tik voor je taken';
+  const cards: StageCard[] = shown.map((id) => state.tasks[id]).filter(Boolean).map((t) => ({
+    id: t.id, title: label(state, t), icon: t.icon, done: !!t.done,
+    info: `${FREQ[freqOf(t)][0]}, volgende ${short(t.due)}. ${KINDS[t.icon]?.[2] ?? ''}`.trim(),
+  }));
 
   const reveal = (ts: Task[]) => { setShown(ts.map((t) => t.id)); if (prefs.sound) stage.current?.fanfare(); setOpen(true); };
   const tap = () => {
     if (busy.current || open) return;
-    const { all, fresh } = dailyTasks(state, me, day);
+    const { all, fresh } = dailyTasks(state, me.id, day);
     if (fresh.length) putMany(asRecs(fresh), { undo: false });
-    const todo = all.filter((t) => !t.done);
-    if (all.length && !todo.length) { stage.current?.wiggle(); return; }
-    reveal(all.length > DAILY ? todo : all);
+    reveal(all.length > DAILY ? all.filter((t) => !t.done) : all);
   };
-  const celebrate = (after?: () => void) => stage.current?.celebrate(prefs.sound, () => {
+  const celebrate = () => stage.current?.celebrate(prefs.sound, () => {
     const more = openClaims().length;
     if (!more) setOpen(false);
-    window.setTimeout(() => { busy.current = false; after?.(); }, more ? 0 : 1500);
+    window.setTimeout(() => { busy.current = false; }, more ? 0 : 1500);
   });
-  const check = (id: string) => {
-    const t = state.tasks[id];
-    if (busy.current || !t || t.done) return;
+  // Marks tasks done by me, each with its own undo entry. A task that was somebody's claim today loses the claim unless it is mine.
+  const complete = (ts: Task[]) => {
+    ts = ts.filter((t) => t && !t.done);
+    if (busy.current || !ts.length) return;
     busy.current = true;
-    putMany(asRecs(finish(t, me, day, true)));
-    setUndo({ me, day, items: [{ id, claim: { today: t.today, assignee: t.assignee } }] });
+    putMany(asRecs(ts.flatMap((t) => finish(t, me.id, day, t.today === day && t.assignee === me.id))));
+    setUndos((u) => [...u, ...ts.map((t) => ({ id: t.id, claim: { today: t.today, assignee: t.assignee } }))]);
     celebrate();
   };
+  const check = (id: string) => complete([state.tasks[id]]);
+
+  // Takes back the last finished task only and pulls the curtain open on it.
   const back = () => {
-    if (!undo) return;
-    const recs = undo.items.flatMap((i) => unfinish(live.current, live.current.tasks[i.id], i.claim));
-    putMany(asRecs(recs), { undo: false });
-    setUndo(null);
+    const last = undos.at(-1);
+    if (!last) return;
+    const t = live.current.tasks[last.id];
+    if (t) putMany(asRecs(unfinish(live.current, t, last.claim)), { undo: false });
+    setUndos((u) => u.slice(0, -1));
+    const claimed = last.claim.assignee === me.id && last.claim.today === day;
+    const ids = [...openClaims().map((x) => x.id), ...(claimed ? [last.id] : [])];
+    if (ids.length) { setShown([...new Set(ids)]); setOpen(true); }
   };
   const more = () => {
     if (busy.current) return;
-    const t = extraTask(state, me, day);
+    const t = extraTask(state, me.id, day);
     if (!t) return;
     putMany(asRecs([t]), { undo: false });
     reveal([t]);
   };
-  const confirmSheet = () => {
-    const ts = picked.map((id) => state.tasks[id]).filter(Boolean);
-    setSheet(null); setPicked([]);
-    if (busy.current || !ts.length) return;
-    busy.current = true;
-    putMany(asRecs(ts.flatMap((t) => finish(t, me, day, false))));
-    setUndo({ me, day, items: ts.map((t) => ({ id: t.id, claim: { today: t.today, assignee: t.assignee } })) });
-    celebrate();
-  };
 
-  const rooms = sheet ? otherRooms(state, sheet, day) : [];
+  const closeSheet = () => { setSheet(null); setPicked([]); setQuery(''); };
+  const confirmSheet = () => { const ts = picked.map((id) => state.tasks[id]); closeSheet(); complete(ts); };
+  const toggle = (id: string, on: boolean) => setPicked((p) => (on ? [...p, id] : p.filter((x) => x !== id)));
+
+  const rooms = moreRooms(state, me.id, day);
+  const q = query.trim().toLowerCase();
+  const others = openTasks(state).filter((t) => !q || label(state, t).toLowerCase().includes(q)).sort((a, b) => label(state, a).localeCompare(label(state, b))).slice(0, 60);
+
+  const dock: DockButton[] = [];
+  if (finished && ranked(state, day, -.6).length) dock.push({ id: 'more', label: 'Nog een', title: 'Ik heb zin om meer schoon te maken', onClick: more });
+  dock.push({ id: 'other', label: 'Andere taak', title: 'Ik heb een andere taak gedaan', onClick: () => setSheet('other') });
+  if (rooms.length) dock.push({ id: 'rooms', label: 'Meer kamers', title: 'Ik heb meer kamers gedaan', onClick: () => setSheet('rooms') });
+
   return (
-    <>
-      <div className="who" role="group" aria-label="Wie ben jij">
-        {who.map((p) => <m-button key={p.id} variant={p.id === me ? 'tonal' : 'text'} aria-pressed={String(p.id === me)} onClick={() => !busy.current && setPrefs({ me: p.id })}>{p.name}</m-button>)}
-      </div>
-      <Stage ref={stage} open={open} cards={cards} hint={hint} onTap={tap} onCheck={check} />
-      <p className="under" aria-live="polite">
-        {done.length ? `Volbracht: ${done.map((t) => label(state, t)).join(', ')}.` : longDate(day)}
-        {undo?.me === me && undo.day === day && <> <m-button variant="text" onClick={back}>Toch niet gedaan</m-button></>}
-      </p>
-      <div className="more">
-        {Object.entries(PER_ROOM).filter(([icon]) => done.some((t) => t.icon === icon && roomsOf(t).length) && otherRooms(state, icon, day).length)
-          .map(([icon, [, text]]) => <m-button key={icon} variant="outlined" onClick={() => { setSheet(icon); setPicked([]); }}>{text}</m-button>)}
-        {finished && ranked(state, day, -.6).length > 0 && <m-button variant="filled" onClick={more}>Ik heb zin om meer schoon te maken</m-button>}
-      </div>
-      <Dialog open={!!sheet} title={sheet ? PER_ROOM[sheet][1] : ''} onClose={() => setSheet(null)}
-        actions={<><m-button variant="text" onClick={() => setSheet(null)}>Annuleren</m-button><m-button variant="filled" disabled={picked.length ? undefined : true} onClick={confirmSheet}>Klaar</m-button></>}>
-        {rooms.map((t) => (
-          <div className="row" key={t.id}>
-            <m-checkbox checked={picked.includes(t.id)} onChange={(e: any) => setPicked((p) => (e.target.checked ? [...p, t.id] : p.filter((x) => x !== t.id)))}>{roomName(state, t)}</m-checkbox>
-          </div>
-        ))}
+    <div className="today">
+      <Stage ref={stage} open={open} dim={finished} cards={cards} hint={hint} dock={dock} onUndo={undos.length ? back : undefined} onTap={tap} onCheck={check} />
+      <Dialog open={sheet === 'rooms'} title="Meer kamers gedaan" onClose={closeSheet}
+        actions={<><m-button variant="text" onClick={closeSheet}>Annuleren</m-button><m-button variant="filled" disabled={picked.length ? undefined : true} onClick={confirmSheet}>Klaar</m-button></>}>
+        <div className="pick-list">
+          {rooms.map(([icon, ts]) => (
+            <div key={icon}>
+              <h3 className="group">{PER_ROOM[icon][0]}</h3>
+              {ts.map((t) => <div className="row" key={t.id}><m-checkbox checked={picked.includes(t.id)} onChange={(e: any) => toggle(t.id, !!e.target.checked)}>{roomName(state, t)}</m-checkbox></div>)}
+            </div>
+          ))}
+        </div>
       </Dialog>
-    </>
+      <Dialog open={sheet === 'other'} title="Andere taak gedaan" onClose={closeSheet}
+        actions={<><m-button variant="text" onClick={closeSheet}>Annuleren</m-button><m-button variant="filled" disabled={picked.length ? undefined : true} onClick={confirmSheet}>Klaar</m-button></>}>
+        <m-textfield label="Zoeken" variant="outlined" value={query} onInput={(e: any) => setQuery(e.target.value)} />
+        <div className="pick-list">
+          {others.map((t) => <div className="row" key={t.id}><m-checkbox checked={picked.includes(t.id)} onChange={(e: any) => toggle(t.id, !!e.target.checked)}>{label(state, t)}</m-checkbox></div>)}
+          {!others.length && <p className="line">Geen taak gevonden.</p>}
+        </div>
+      </Dialog>
+    </div>
   );
 }

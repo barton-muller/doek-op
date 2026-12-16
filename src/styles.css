@@ -102,10 +102,13 @@ m-list { --mtrl-list-bg: transparent; background: transparent; }
 .actgrid > m-button::part(button) { width: 100%; justify-content: center; }
 
 /* Cleaning app */
-.who { display: flex; gap: 8px; margin-bottom: 12px; }
-.under { text-align: center; color: var(--mtrl-sys-color-on-surface-variant); margin: 12px 0 0; min-height: 40px; }
-.more { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; align-items: stretch; }
 .item-icon.sprite { background: var(--mtrl-sys-color-surface-container-highest); }
 .item-icon.sprite canvas { width: 32px; height: 32px; image-rendering: pixelated; }
 m-select { display: block; width: 100%; margin-bottom: 12px; }
 .row m-checkbox { flex: 1; }
+.pick-list { max-height: 45dvh; overflow-y: auto; }
+/* Vandaag fills the screen between the top bar and the navigation and never scrolls. */
+.content:has(.today) { padding: 68px 10px calc(var(--bar-h) + 8px + env(safe-area-inset-bottom)); height: 100dvh; overflow: hidden; }
+.content:has(.today) main { height: 100%; max-width: none; }
+.today { height: 100%; }
+@media (min-width: 600px) { .content:has(.today) { padding-bottom: 12px; } }

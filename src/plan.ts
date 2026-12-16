@@ -85,7 +85,8 @@ export const people = (s: State): Person[] => Object.values(s.people).filter((p)
 export const rooms = (s: State): Room[] => Object.values(s.rooms).filter((r) => !r.deleted).sort((a, b) => (a.id < b.id ? -1 : 1));
 export const claims = (s: State, me: string, day: string) => liveTasks(s).filter((t) => t.today === day && t.assignee === me);
 
-// ---- seed: deterministic ids, so two devices that both seed produce the same records and merge without duplicates ----
+// ---- seed (people are not seeded: each person types their name on their own device) ----
+// deterministic ids, so two devices that both seed produce the same records and merge without duplicates ----
 const ROOM_NAMES = ['Woonkamer', 'Slaapkamer', 'Alkoof', 'Badkamer', 'Wc', 'Gang', 'Werkkamer', 'Keuken', 'Gang beneden', 'Balkon'];
 // Rooms by index in ROOM_NAMES, frequencies as chosen by the housemates.
 const ROOM_PLAN: Record<string, (string | number)[][]> = {
@@ -106,8 +107,6 @@ export function newTask(title: string, freq: string, due: string, extra: Partial
 export function seedState(day: string): State {
   const s: State = { tasks: {}, rooms: {}, people: {} };
   ROOM_NAMES.forEach((name, i) => { s.rooms['p_room' + i] = { id: 'p_room' + i, updatedAt: 1, name }; });
-  s.people.p_a = { id: 'p_a', updatedAt: 1, name: 'Huisgenoot 1' };
-  s.people.p_b = { id: 'p_b', updatedAt: 1, name: 'Huisgenoot 2' };
   let k = 0;
   // Golden-ratio spacing spreads the first due dates over each interval.
   const add = (title: string, freq: string, extra: Partial<Task> = {}) => {
@@ -150,12 +149,23 @@ export function ranked(s: State, d: string, threshold: number): Task[] {
 const claimed = (t: Task, me: string, d: string, now: number): Task => ({ ...t, today: d, assignee: me, updatedAt: now });
 export const withTasks = (s: State, ts: Task[]): State => ({ ...s, tasks: { ...s.tasks, ...Object.fromEntries(ts.map((t) => [t.id, t])) } });
 
+// Who gets which task is decided by a hash of the day and the task id, so every device computes the same split without talking:
+// with n housemates, task t belongs to person (hash(day + t.id) mod n), and the split changes every day. Each person claims their own
+// tasks first (most overdue first) and only takes someone else's when none of theirs are left. Two phones that claim at the same moment
+// therefore pick different tasks, unless one of them has run out of its own.
+const hash = (str: string) => { let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return h >>> 0; };
+export function ownedBy(s: State, me: string, d: string, pool: Task[]): Task[] {
+  const ps = people(s), i = ps.findIndex((p) => p.id === me);
+  return ps.length < 2 || i < 0 ? pool : pool.filter((t) => hash(d + t.id) % ps.length === i);
+}
+const pickFor = (s: State, me: string, d: string, threshold: number) => { const pool = ranked(s, d, threshold); return ownedBy(s, me, d, pool)[0] ?? pool[0]; };
+
 // Claims tasks for `me` until the daily number is reached. Returns the claimed tasks and which of them are new (to put).
 export function dailyTasks(s: State, me: string, d: string, now = Date.now()): { all: Task[]; fresh: Task[] } {
   const fresh: Task[] = [];
   let cur = s;
   while (claims(cur, me, d).length < DAILY) {
-    const pick = ranked(cur, d, -.25)[0];
+    const pick = pickFor(cur, me, d, -.25);
     if (!pick) break;
     const c = claimed(pick, me, d, now);
     fresh.push(c);
@@ -165,7 +175,7 @@ export function dailyTasks(s: State, me: string, d: string, now = Date.now()): {
 }
 // One extra task for someone who wants to do more.
 export function extraTask(s: State, me: string, d: string, now = Date.now()): Task | null {
-  const pick = ranked(s, d, -.6)[0];
+  const pick = pickFor(s, me, d, -.6);
   return pick ? claimed(pick, me, d, now) : null;
 }
 
@@ -216,3 +226,11 @@ export function newlyDoneByOthers(s: State, me: string | undefined, seen: Set<st
   fresh.forEach((t) => seen.add(t.id));
   return { seen, fresh: me ? fresh.filter((t) => t.doneBy !== me && now - t.done! < 12 * 36e5) : [] };
 }
+
+// Tasks `me` finished on day `d` (claimed or not).
+export const doneToday = (s: State, me: string, d: string) => liveTasks(s).filter((t) => t.done && t.doneBy === me && dateKey(new Date(t.done)) === d);
+// Per-room kinds that `me` did today and that still have other rooms left: [icon, rooms].
+export const moreRooms = (s: State, me: string, d: string): [string, Task[]][] => {
+  const done = doneToday(s, me, d);
+  return Object.keys(PER_ROOM).filter((icon) => done.some((t) => t.icon === icon && roomsOf(t).length)).map((icon) => [icon, otherRooms(s, icon, d)] as [string, Task[]]).filter(([, r]) => r.length);
+};

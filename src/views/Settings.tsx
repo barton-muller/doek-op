@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { BRAND } from '../brand';
 import { ask, canSchedule, permission, show, supported, type Permission } from '../notify';
-import { people, liveTasks } from '../plan';
+import { liveTasks } from '../plan';
+import { useMe } from '../me';
 import { usePrefs } from '../prefs';
 import { useStore } from '../store';
 import { Section } from '../ui';
@@ -36,21 +37,18 @@ function Notifications() {
 }
 
 export function Settings() {
-  const { state, put } = useStore();
+  const { state } = useStore();
   const [prefs, setPrefs] = usePrefs();
+  const { me, all, setName, forget } = useMe();
   const c = useConnect();
-  const who = people(state);
 
   return (
     <>
       <Section title="Synchroniseren"><ConnectSteps c={c} /></Section>
-      <Section title="Huisgenoten">
-        <p className="line">Een gedeelde data-repo: maak een privé-repo en geef je huisgenoot schrijfrechten. Jullie loggen allebei in en kiezen dezelfde repo.</p>
-        {who.map((p) => (
-          <m-textfield key={p.id} label={p.id === prefs.me ? `${p.name} (jij)` : 'Naam'} variant="outlined" maxlength={20} value={p.name}
-            onChange={(e: any) => { const n = String(e.target.value).trim(); if (n && n !== p.name) put('people', { id: p.id, name: n }); }} />
-        ))}
-        <m-button variant="outlined" onClick={() => setPrefs({ me: undefined })}>Wie ben ik? Opnieuw kiezen</m-button>
+      <Section title="Jij">
+        <m-textfield key={me?.id ?? 'none'} label="Jouw naam" variant="outlined" maxlength={20} value={me?.name ?? ''} onChange={(e: any) => setName(String(e.target.value))} />
+        <p className="line">Huisgenoten: {all.length ? all.map((p) => p.name).join(', ') : 'nog niemand'}. Een gedeelde data-repo: maak een privé-repo en geef je huisgenoot schrijfrechten. Jullie loggen allebei in en kiezen dezelfde repo. Dezelfde naam op een tweede toestel is dezelfde persoon.</p>
+        {me && <m-button variant="outlined" onClick={forget}>Ik ben iemand anders</m-button>}
       </Section>
       <Section title="Meldingen"><Notifications /></Section>
       <Section title="Geluid">

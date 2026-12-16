@@ -10,8 +10,8 @@ Speelse schoonmaak-app voor twee huisgenoten: een rood pixelart-gordijn, elke da
 
 ## Delen met je huisgenoot
 1. Maak een privé-repo (bijv. `huis-data`) en voeg de ander toe als collaborator met schrijfrechten.
-2. Beide telefoons: Instellingen, inloggen, dezelfde repo kiezen. Kies in Vandaag wie je bent (alleen op dat toestel).
-3. Taken van vandaag worden per persoon gekozen en gesynct. Als jullie tegelijk dezelfde taak pakken, wint de laatste en de ander krijgt een nieuwe.
+2. Beide telefoons: Instellingen, inloggen, dezelfde repo kiezen. Typ je naam (alleen jouw naam, op dat toestel; dezelfde naam op een tweede toestel is dezelfde persoon). Meer dan twee huisgenoten kan.
+3. Wie welke taak krijgt volgt uit een hash van de dag en de taak-id, dus elk toestel rekent hetzelfde uit en twee telefoons pakken niet dezelfde taak. Wie niets meer van zichzelf heeft, pakt een taak van een ander.
 
 ## Meldingen
 - **Android-app:** dagelijkse herinnering op een instelbare tijd (lokaal ingepland voor 14 dagen, overgeslagen als je al klaar bent) en een melding als je huisgenoot iets afvinkt. Die tweede komt pas wanneer de app de wijziging ophaalt (openen of terugkomen), want zonder server is er geen push op de achtergrond.

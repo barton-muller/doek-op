@@ -1,32 +1,53 @@
 import { expect, test } from '@playwright/test';
 
-const choose = async (page, name = 'Huisgenoot 1') => {
+const choose = async (page, name = 'Anna') => {
   await page.goto('/');
-  await page.getByRole('button', { name }).click();
+  await page.getByRole('textbox', { name: 'Jouw naam' }).fill(name);
+  await page.getByRole('button', { name: 'Verder' }).click();
+};
+const doAll = async (page) => {
+  await page.getByRole('button', { name: 'Open het gordijn' }).click();
+  const checks = page.getByRole('button', { name: /afvinken$/ });
+  await expect(checks).toHaveCount(2);
+  return checks;
 };
 
-test('choose who you are, open the curtain, finish a task, take it back', async ({ page }) => {
+test('open the curtain, finish both, lights go down, take back only the last', async ({ page }) => {
   await choose(page);
   await expect(page.getByText('Tik voor je taken')).toBeVisible();
-  await page.getByRole('button', { name: 'Open het gordijn' }).click();
-  const checks = page.getByRole('button', { name: /volbracht$/ });
-  await expect(checks).toHaveCount(2);
+  const checks = await doAll(page);
   await page.screenshot({ path: 'test-results/today-open.png' });
-  const first = await checks.first().getAttribute('aria-label');
+  await page.getByRole('button', { name: /^Info over/ }).first().click();
+  await expect(page.getByText(/volgende/)).toBeVisible();
   await checks.first().click();
-  await expect(page.getByText(/Volbracht:/)).toBeVisible();
   await expect(page.locator('.stage-art .card.done')).toHaveCount(1);
-  await page.getByRole('button', { name: 'Toch niet gedaan' }).click({ timeout: 10_000 });
+  await page.waitForTimeout(3000);
+  await checks.nth(1).click();
+  await expect(page.getByText('Klaar voor vandaag')).toBeVisible({ timeout: 12_000 });
+  await page.screenshot({ path: 'test-results/today-done.png' });
+  await expect(page.getByRole('button', { name: 'Ik heb een andere taak gedaan' })).toBeVisible();
+  await page.getByRole('button', { name: 'Toch niet gedaan' }).click();
+  await expect(page.locator('.stage-art .card')).toHaveCount(1);
   await expect(page.locator('.stage-art .card.done')).toHaveCount(0);
-  expect(first).toBeTruthy();
 });
 
-test('the choice and the day survive a reload', async ({ page }) => {
-  await choose(page, 'Huisgenoot 2');
+test('log another task you did', async ({ page }) => {
+  await choose(page);
+  await page.getByRole('button', { name: 'Ik heb een andere taak gedaan' }).click();
+  await page.getByRole('textbox', { name: 'Zoeken' }).fill('wc');
+  await page.locator('m-checkbox').first().click();
+  await page.getByRole('button', { name: 'Klaar' }).click();
+  await expect(page.getByRole('button', { name: 'Toch niet gedaan' })).toBeVisible({ timeout: 5000 });
+});
+
+test('the name survives a reload and the page does not scroll', async ({ page }) => {
+  await choose(page, 'Bas');
   await page.reload();
   await expect(page.getByText('Wie ben jij?')).toHaveCount(0);
-  await expect(page.locator('m-button[aria-pressed=true]')).toHaveText('Huisgenoot 2');
   await expect(page.getByText('Tik voor je taken')).toBeVisible();
+  const scroll = await page.evaluate(() => { const c = document.querySelector('.content')!; return [document.documentElement.scrollHeight - innerHeight, c.scrollHeight - c.clientHeight]; });
+  expect(scroll[0]).toBeLessThanOrEqual(0);
+  expect(scroll[1]).toBeLessThanOrEqual(0);
 });
 
 test('add and delete a task', async ({ page }) => {

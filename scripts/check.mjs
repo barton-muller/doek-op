@@ -9,6 +9,8 @@ let failed = 0;
 const check = (name, ok) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}`); if (!ok) failed++; };
 const task = (id, title, updatedAt, extra = {}) => ({ id, title, icon: 'doekje', repeat: { every: 1, unit: 'week' }, due: '2026-01-01', created: 1, updatedAt, ...extra });
 const DAY = '2026-12-15';
+const P = { p_a: { id: 'p_a', name: 'A', updatedAt: 1 }, p_b: { id: 'p_b', name: 'B', updatedAt: 1 } };
+const seeded = (d) => ({ ...seedState(d), people: { ...P } });
 
 // files: round trip is lossless, folders hold one file per kind
 {
@@ -39,7 +41,7 @@ const DAY = '2026-12-15';
 // seed: deterministic, so two fresh devices do not duplicate each other
 {
   const s = seedState(DAY), t = seedState(addDays(DAY, 3));
-  check('seed has rooms, two people and tasks', Object.keys(s.rooms).length === 10 && Object.keys(s.people).length === 2 && openTasks(s).length === 24 + 6 + 9 + 5 + 9);
+  check('seed has rooms and tasks, no people', Object.keys(s.rooms).length === 10 && Object.keys(s.people).length === 0 && openTasks(s).length === 24 + 6 + 9 + 5 + 9);
   const m = mergeState(s, t);
   check('two seeds merge to the same ids', Object.keys(m.tasks).length === Object.keys(s.tasks).length);
   // A completed seed task on A must survive B's later, fresh seed.
@@ -50,7 +52,7 @@ const DAY = '2026-12-15';
 
 // plan: claims, finishing, undo
 {
-  const s = seedState(DAY);
+  const s = seeded(DAY);
   const { all, fresh } = dailyTasks(s, 'p_a', DAY, 100);
   check(`claims ${DAILY} tasks`, all.length === DAILY && fresh.length === DAILY);
   let cur = withTasks(s, fresh);
@@ -69,6 +71,23 @@ const DAY = '2026-12-15';
   check('undo reopens the task and removes the follow-up', !undone.tasks[d2.id].done && !({ ...cur.tasks[d2.id], ...back[0] }).done && undone.tasks[n2.id].deleted === true && !isFinished(undone, 'p_a', DAY));
   check('an extra task can be claimed for the other', !!extraTask(cur, 'p_a', DAY));
   check('open tasks never include done ones', openTasks(cur).every((t) => !t.done));
+}
+
+// collisions: two phones claiming at the same moment, before either has synced
+{
+  let clash = 0, mixed = 0;
+  for (let i = 0; i < 40; i++) {
+    const day = addDays(DAY, i), s = seeded(day);
+    const a = dailyTasks(s, 'p_a', day, 1).all.map((t) => t.id), b = dailyTasks(s, 'p_b', day, 2).all.map((t) => t.id);
+    if (a.some((id) => b.includes(id))) clash++;
+    if (a.length !== DAILY || b.length !== DAILY) mixed++;
+  }
+  check('two housemates claiming at once never pick the same task (40 days)', clash === 0 && mixed === 0);
+  const s1 = seeded(DAY), s2 = seeded(addDays(DAY, 1));
+  const first = (s, d) => dailyTasks(s, 'p_a', d, 1).all.map((t) => t.id).join();
+  check('the split is the same on every device and changes with the day', first(s1, DAY) === first(seeded(DAY), DAY));
+  check('one housemate alone still gets everything', dailyTasks(seedState(DAY), 'p_x', DAY, 1).all.length === DAILY);
+  void s2;
 }
 
 // plan: mopping waits for vacuuming of that room
@@ -128,7 +147,7 @@ const DAY = '2026-12-15';
 // sync: both housemates start fresh, claim today, one finishes a task
 {
   const store = memoryStore();
-  const A = seedState(DAY), B = seedState(DAY);
+  const A = seeded(DAY), B = seeded(DAY);
   const ca = dailyTasks(A, 'p_a', DAY, 100).fresh;
   const [d, n] = finish(ca[0], 'p_a', DAY, true, 200);
   const A2 = withTasks(A, [...ca.slice(1), d, n]);

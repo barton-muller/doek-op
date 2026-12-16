@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Dialog } from '../Dialog';
 import type { Task } from '../model';
-import { FREQ, KINDS, dateKey, freqOf, guess, keyToDate, load, newTask, nextDue, openTasks, people, rooms, roomName } from '../plan';
+import { useMe } from '../me';
+import { FREQ, KINDS, claims, dateKey, freqOf, guess, keyToDate, label, load, newTask, nextDue, openTasks, people, rooms, roomName } from '../plan';
 import { useStore } from '../store';
 import { Sprite } from '../stage/Stage';
 import { Fab } from '../ui';
@@ -22,6 +23,8 @@ export function Tasks() {
   const { state, put, remove, putMany } = useStore();
   const [draft, setDraft] = useState<Draft | null>(null);
   const today = dateKey(new Date());
+  const { me } = useMe();
+  const others = people(state).filter((p) => p.id !== me?.id).map((p) => [p, claims(state, p.id, today)] as const).filter(([, ts]) => ts.length);
   const all = openTasks(state).sort((a, b) => a.created - b.created);
   const set = (patch: Partial<Draft>) => setDraft((d) => d && { ...d, ...patch });
   const close = () => setDraft(null);
@@ -53,6 +56,12 @@ export function Tasks() {
       <p className={`line${l.stretch > 1 ? ' err' : ''}`}>
         Deze lijst vraagt {l.need} taken per week; samen doen jullie er {l.can}. {l.stretch > 1 ? `Alles loopt daardoor ${l.stretch.toFixed(1).replace('.', ',')}x uit.` : 'Dat past.'}
       </p>
+      {others.map(([p, ts]) => (
+        <section className="card" key={p.id}>
+          <h2>{p.name} vandaag</h2>
+          {ts.map((t) => <p className="line" key={t.id}>{t.done ? 'Gedaan: ' : 'Nog te doen: '}{label(state, t)}</p>)}
+        </section>
+      ))}
       {groups.filter(([, , ts]) => ts.length).map(([id, name, ts]) => (
         <section key={id || 'house'}>
           <h3 className="group">{name} ({ts.length})</h3>

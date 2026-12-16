@@ -21,7 +21,6 @@ Doek op: cleaning app for two housemates, built on the md3-git-app-starter. Loca
 - `src/AppShell.tsx`: top bar, bottom bar, rail, pill. `src/Dialog.tsx`: wrapper for `<m-dialog>`.
 - `src/views/`: Today (hosts the stage), Tasks, Settings (+ `connect/`: the sync steps, drawn over the headless `createConnectModel` from git-as-backend).
 - `src/sync.ts`, `src/syncCore.ts`: connect, store creation, three-way merge with `syncFiles`.
-- `src/sample.ts`: first-run test data.
 
 ## Deploy
 Push to `main`: `.github/workflows/deploy.yml` builds and publishes to GitHub Pages (source must be set to GitHub Actions once in the repo settings).
@@ -30,6 +29,8 @@ Push to `main`: `.github/workflows/deploy.yml` builds and publishes to GitHub Pa
 - Frame is Material (mtrl). `src/stage/` is custom pixel artwork with fixed colours: the one place hard-coded hex is allowed. Nothing outside it uses its classes (`.stage-art`).
 - Logic is in `src/plan.ts` (pure, Node-tested). Records are merged onto the old one by `put`, so clear a field with `undefined`, not `delete`.
 - Seed records have fixed ids and `updatedAt: 1`, so two devices that both start fresh merge without duplicates.
+- No seeded people: each person types a name on their device (`src/me.ts`). Daily tasks are split by `hash(day + task id) % people` in `plan.ts`.
+- Vandaag is one non-scrolling screen: the stage plus a dock of pixel buttons on the closed curtain. "Toch niet gedaan" takes back only the last finished task.
 - Per-device settings (who am I, sound, reminders) live in `src/prefs.ts`, never in the repo.
 - Notifications: `src/notify.ts` (Tauri plugin on Android, Notification API in the browser), `src/Notifier.tsx`.
 - UI text is Dutch.
