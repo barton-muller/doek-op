@@ -7,7 +7,7 @@
 // First time in an app that predates this script:
 //   curl -fsSL https://raw.githubusercontent.com/barton-muller/md3-git-app-starter/main/scripts/sync-starter.mjs -o scripts/sync-starter.mjs && node scripts/sync-starter.mjs
 // Copies the files the starter lists as "managed" (starter.json), merges the shared parts of package.json, and lists "watch" files
-// that differ but are never touched. The app's own name and identifier are substituted for the starter's. Skip files with .starter-ignore (one path or glob per line).
+// that differ but are never touched. In .starter-ignore, `package.json#dependencies.git-as-backend` skips one package.json entry. The app's own name and identifier are substituted for the starter's. Skip files with .starter-ignore (one path or glob per line).
 import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -81,7 +81,7 @@ try {
     const names = keys === '*' ? Object.keys(spj[section] ?? {}) : keys;
     for (const k of names) {
       const v = spj[section]?.[k];
-      if (v === undefined || pj[section]?.[k] === v) continue;
+      if (v === undefined || pj[section]?.[k] === v || isIgnored(`package.json#${section}.${k}`)) continue;
       pjChanges.push(`${section}.${k}: ${pj[section]?.[k] ?? '(new)'} -> ${v}`);
       pj[section] = { ...(pj[section] ?? {}), [k]: v };
     }
