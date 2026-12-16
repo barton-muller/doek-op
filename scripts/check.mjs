@@ -57,12 +57,6 @@ const DAY = '2026-12-15';
   check('claiming again changes nothing', dailyTasks(cur, 'p_a', DAY, 200).fresh.length === 0);
   const other = dailyTasks(cur, 'p_b', DAY, 300);
   check('the other person gets different tasks', other.all.length === DAILY && other.all.every((t) => !all.some((x) => x.id === t.id)));
-  // Both claim on the same stale snapshot, as if at the same instant before either has synced: each is
-  // assigned from their own half of the pool by task-id parity, so they can never pick the same task,
-  // regardless of claim order or sync timing.
-  const raceA = dailyTasks(s, 'p_a', DAY, 100);
-  const raceB = dailyTasks(s, 'p_b', DAY, 100);
-  check('simultaneous claims on the same snapshot never collide', raceA.fresh.every((t) => !raceB.fresh.some((x) => x.id === t.id)));
   const [d, next] = finish(all[0], 'p_a', DAY, true, 400);
   cur = withTasks(cur, [d, next]);
   check('finishing keeps the claim and creates the next task', d.done === 400 && d.today === DAY && next.due === nextDue(DAY, all[0].repeat) && !next.done && !next.today && d.next === next.id);

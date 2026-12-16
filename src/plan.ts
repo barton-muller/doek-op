@@ -150,20 +150,12 @@ export function ranked(s: State, d: string, threshold: number): Task[] {
 const claimed = (t: Task, me: string, d: string, now: number): Task => ({ ...t, today: d, assignee: me, updatedAt: now });
 export const withTasks = (s: State, ts: Task[]): State => ({ ...s, tasks: { ...s.tasks, ...Object.fromEntries(ts.map((t) => [t.id, t])) } });
 
-// Each task's id maps to a stable 0/1 half, independent of claim order, so two housemates claiming at the
-// same instant (before either has synced) can never pick the same task: each only ever claims from their
-// own half. With more than two people, person index 2+ shares a half with index (i % 2).
-const half = (id: string): 0 | 1 => { let h = 0; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0; return (h & 1) as 0 | 1; };
-const myHalf = (s: State, me: string): 0 | 1 => { const i = people(s).findIndex((p) => p.id === me); return (i < 0 ? 0 : i % 2) as 0 | 1; };
-const mine = (s: State, me: string, pool: Task[]): Task[] => { const h = myHalf(s, me); return pool.filter((t) => half(t.id) === h); };
-
 // Claims tasks for `me` until the daily number is reached. Returns the claimed tasks and which of them are new (to put).
 export function dailyTasks(s: State, me: string, d: string, now = Date.now()): { all: Task[]; fresh: Task[] } {
   const fresh: Task[] = [];
   let cur = s;
   while (claims(cur, me, d).length < DAILY) {
-    const pool = mine(cur, me, ranked(cur, d, -.25));
-    const pick = pool[0] ?? ranked(cur, d, -.25)[0]; // fall back to the other half if mine is empty today
+    const pick = ranked(cur, d, -.25)[0];
     if (!pick) break;
     const c = claimed(pick, me, d, now);
     fresh.push(c);
@@ -173,8 +165,7 @@ export function dailyTasks(s: State, me: string, d: string, now = Date.now()): {
 }
 // One extra task for someone who wants to do more.
 export function extraTask(s: State, me: string, d: string, now = Date.now()): Task | null {
-  const pool = mine(s, me, ranked(s, d, -.6));
-  const pick = pool[0] ?? ranked(s, d, -.6)[0];
+  const pick = ranked(s, d, -.6)[0];
   return pick ? claimed(pick, me, d, now) : null;
 }
 
