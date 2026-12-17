@@ -24,11 +24,10 @@
 @keyframes art-pulse { 50% { scale: 1.06; } }
 .stage-art .curtain.open .hint { opacity: 0; }
 .stage-art .valance { position: absolute; left: 0; top: 0; height: 54px; z-index: 3; pointer-events: none; }
-.stage-art .party { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 200; pointer-events: none; }
-.stage-art .yay { position: fixed; inset: 0; z-index: 201; display: grid; place-items: center; pointer-events: none; }
+.stage-art .party { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 200; pointer-events: none; image-rendering: pixelated; }
+/* The message itself is drawn on the party canvas; this copy is only for screen readers. */
+.stage-art .yay { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .stage-art .yay[hidden], .stage-art .party[hidden] { display: none; }
-.stage-art .yay span { font-size: clamp(38px, 12vw, 58px); font-weight: 900; color: var(--art-paper); text-shadow: 0 4px 0 var(--art-blue), 3px 0 0 var(--art-blue), -3px 0 0 var(--art-blue), 0 -3px 0 var(--art-blue), 0 9px 18px rgba(0, 0, 0, .45); animation: art-pop .6s cubic-bezier(.2, 2, .4, 1) both; text-align: center; }
-@keyframes art-pop { from { transform: scale(.2) rotate(-12deg); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .stage-art *, .stage-art *::before, .stage-art *::after { animation: none !important; transition: none !important; } }
 
 .stage-art .pbtn { font: 700 12px ui-monospace, Menlo, Consolas, monospace; color: var(--art-ink); background: var(--art-paper); border: 3px solid var(--art-ink); box-shadow: 3px 3px 0 var(--art-ink); padding: 6px 8px; cursor: pointer; -webkit-tap-highlight-color: transparent; }

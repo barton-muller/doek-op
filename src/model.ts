@@ -6,14 +6,15 @@ export interface Rec { id: string; updatedAt: number; deleted?: boolean; sample?
 export type Unit = 'day' | 'week' | 'month' | 'year';
 export interface Repeat { every: number; unit: Unit }
 // A task repeats. Finishing it keeps the record (done, doneBy) and creates the next one, so history stays and merges per record.
-// `today` and `assignee` are the day's claim: which housemate (a Person id) does it.
+// Who does what today is not stored: every device works it out from the list, the date and the housemates (plan.ts).
 export interface Task extends Rec {
   title: string; icon: string; repeat: Repeat; due: string; created: number;
   project?: string; rooms?: string[]; notes?: string;
-  today?: string; assignee?: string; done?: number; doneBy?: string; next?: string;
+  done?: number; doneBy?: string; next?: string;
 }
 export interface Room extends Rec { name: string }
-export interface Person extends Rec { name: string }
+// `joined` is the day the person first typed their name (YYYY-MM-DD). They share the tasks from the next day on.
+export interface Person extends Rec { name: string; joined?: string }
 
 export interface State { tasks: Record<string, Task>; rooms: Record<string, Room>; people: Record<string, Person> }
 export type Kind = keyof State;
@@ -64,10 +65,10 @@ export const DATA_README = `# Data folder
 
 Written by the app. Each file holds one kind of record as JSON, keyed by id.
 
-- \`tasks.json\`: \`{ title, icon, repeat: { every, unit }, due: "YYYY-MM-DD", created, project?, rooms?, today?, assignee?, done?, doneBy?, next? }\`.
+- \`tasks.json\`: \`{ title, icon, repeat: { every, unit }, due: "YYYY-MM-DD", created, project?, rooms?, done?, doneBy?, next? }\`.
   A repeating task is finished by setting \`done\` (epoch ms) and \`doneBy\`, and adding a new record for the next time.
 - \`rooms.json\`: \`{ name }\`
-- \`people.json\`: \`{ name }\`
+- \`people.json\`: \`{ name, joined? }\`
 
 Every record also has \`id\` (its key) and \`updatedAt\` (epoch milliseconds). When you edit by hand or with a script:
 

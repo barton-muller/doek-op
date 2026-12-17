@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { claims, dateKey, isFinished, label, newlyDoneByOthers, people } from './plan';
+import { dateKey, isFinished, label, newlyDoneByOthers, people } from './plan';
 import { canSchedule, show, scheduleReminders } from './notify';
 import { usePrefs } from './prefs';
 import { useStore } from './store';
@@ -11,7 +11,7 @@ export function Notifier() {
   const seen = useRef<Set<string>>(undefined);
   const me = people(state).find((p) => p.id === prefs.me);
   const day = dateKey(new Date());
-  const nothingLeft = !!me && (isFinished(state, me.id, day) || (claims(state, me.id, day).length > 0 && claims(state, me.id, day).every((t) => t.done)));
+  const nothingLeft = !!me && isFinished(state, me.id, day);
 
   // Reminders: a window of two weeks, rebuilt on every start and whenever the settings or today's progress change.
   useEffect(() => {

@@ -2,7 +2,7 @@
 import { memoryStore, storeFromUrl } from 'git-as-backend/store';
 import { fakes } from 'git-as-backend/testing';
 import { FILE, emptyState, fromFiles, mergeFile, mergeState, toFiles } from '../src/model.ts';
-import { DAILY, addDays, claims, compact, dailyTasks, dateKey, extraTask, finish, isFinished, liveTasks, newlyDoneByOthers, nextDue, openTasks, ranked, seedState, unfinish, withTasks } from '../src/plan.ts';
+import { DAILY, addDays, compact, extraTask, finish, isFinished, liveTasks, newlyDoneByOthers, nextDue, openTasks, planDay, planned, ranked, seedState, unfinish, withTasks } from '../src/plan.ts';
 import { syncState } from '../src/syncCore.ts';
 
 let failed = 0;
@@ -46,48 +46,83 @@ const seeded = (d) => ({ ...seedState(d), people: { ...P } });
   check('two seeds merge to the same ids', Object.keys(m.tasks).length === Object.keys(s.tasks).length);
   // A completed seed task on A must survive B's later, fresh seed.
   const [first] = Object.values(s.tasks);
-  const [done] = finish(first, 'p_a', DAY, true, 1000);
+  const [done] = finish(first, 'p_a', DAY, 1000);
   check('a change beats a fresh seed', mergeState(withTasks(s, [done]), t).tasks[first.id].done === 1000);
 }
 
-// plan: claims, finishing, undo
+// the day split: nothing is stored, every device works it out
+const at = (day, n = 0) => new Date(`${day}T10:00:00`).getTime() + n;
+const finishAll = (s, who, day, ids, n = 0) => withTasks(s, ids.flatMap((id) => finish(s.tasks[id], who, day, at(day, n))));
+const kindsOf = (s, ids) => ids.map((id) => s.tasks[id].icon);
 {
-  const s = seeded(DAY);
-  const { all, fresh } = dailyTasks(s, 'p_a', DAY, 100);
-  check(`claims ${DAILY} tasks`, all.length === DAILY && fresh.length === DAILY);
-  let cur = withTasks(s, fresh);
-  check('claiming again changes nothing', dailyTasks(cur, 'p_a', DAY, 200).fresh.length === 0);
-  const other = dailyTasks(cur, 'p_b', DAY, 300);
-  check('the other person gets different tasks', other.all.length === DAILY && other.all.every((t) => !all.some((x) => x.id === t.id)));
-  const [d, next] = finish(all[0], 'p_a', DAY, true, 400);
-  cur = withTasks(cur, [d, next]);
-  check('finishing keeps the claim and creates the next task', d.done === 400 && d.today === DAY && next.due === nextDue(DAY, all[0].repeat) && !next.done && !next.today && d.next === next.id);
-  check('not finished until both are done', !isFinished(cur, 'p_a', DAY));
-  const [d2, n2] = finish(all[1], 'p_a', DAY, true, 500);
-  cur = withTasks(cur, [d2, n2]);
-  check('finished after both', isFinished(cur, 'p_a', DAY) && claims(cur, 'p_a', DAY).length === DAILY);
-  const back = unfinish(cur, d2, { today: DAY, assignee: 'p_a' }, 600);
-  const undone = withTasks(cur, back);
-  check('undo reopens the task and removes the follow-up', !undone.tasks[d2.id].done && !({ ...cur.tasks[d2.id], ...back[0] }).done && undone.tasks[n2.id].deleted === true && !isFinished(undone, 'p_a', DAY));
-  check('an extra task can be claimed for the other', !!extraTask(cur, 'p_a', DAY));
+  const s = seeded(DAY), plan = planDay(s, DAY);
+  const a = plan.p_a, b = plan.p_b;
+  check(`each housemate gets ${DAILY} tasks`, a.length === DAILY && b.length === DAILY);
+  check('nobody shares a task', new Set([...a, ...b]).size === a.length + b.length);
+  check('nobody gets two of the same kind', new Set(kindsOf(s, a)).size === DAILY && new Set(kindsOf(s, b)).size === DAILY);
+  check('the plan is the same when asked again, and on a copy of the data', JSON.stringify(planDay(JSON.parse(JSON.stringify(s)), DAY)) === JSON.stringify(plan));
+  check('planned() returns the task records', planned(s, 'p_a', DAY).map((t) => t.id).join() === a.join());
+
+  // finishing changes nothing about anyone's list, mine or the other's, on any device
+  let cur = finishAll(s, 'p_a', DAY, [a[0]], 400);
+  const d = cur.tasks[a[0]];
+  check('finishing creates the next task from today', d.done === at(DAY, 400) && d.doneBy === 'p_a' && cur.tasks[d.next].due === nextDue(DAY, d.repeat) && !cur.tasks[d.next].done);
+  check('not finished until all are done', !isFinished(cur, 'p_a', DAY));
+  check('finishing a task changes nobody\'s list', JSON.stringify(planDay(cur, DAY)) === JSON.stringify(plan));
+  cur = finishAll(cur, 'p_a', DAY, [a[1]], 500);
+  check('finished after all', isFinished(cur, 'p_a', DAY) && !isFinished(cur, 'p_b', DAY));
+  check('the other housemate finishing too changes nothing', JSON.stringify(planDay(finishAll(cur, 'p_b', DAY, b, 600), DAY)) === JSON.stringify(plan));
+  const d2 = cur.tasks[a[1]], n2 = d2.next;
+  const back = unfinish(cur, d2, 700), undone = withTasks(cur, back);
+  check('undo reopens the task and removes the follow-up', !({ ...cur.tasks[d2.id], ...back[0] }).done && undone.tasks[n2].deleted === true && !isFinished(undone, 'p_a', DAY));
   check('open tasks never include done ones', openTasks(cur).every((t) => !t.done));
+
+  // an extra task: not on anybody's list, differs between housemates, and does not come back before its next date
+  const all = new Set([...a, ...b]);
+  const ea = extraTask(s, 'p_a', DAY), eb = extraTask(s, 'p_b', DAY);
+  check('extra tasks are not on anyone\'s list', ea && eb && !all.has(ea.id) && !all.has(eb.id));
+  check('two housemates asking for more get different tasks', ea.id !== eb.id);
+  check('an extra already on screen is skipped', extraTask(s, 'p_a', DAY, [ea.id])?.id !== ea.id);
+  const withExtra = finishAll(s, 'p_a', DAY, [ea.id], 800);
+  check('doing an extra keeps everybody\'s list the same', JSON.stringify(planDay(withExtra, DAY)) === JSON.stringify(plan));
+  check('an extra done by someone is not offered again', extraTask(withExtra, 'p_a', DAY)?.id !== ea.id && extraTask(withExtra, 'p_b', DAY)?.id !== ea.id);
+  const later = planDay(withExtra, addDays(DAY, 1));
+  check('an extra is not planned again before its next date', !Object.values(later).flat().includes(ea.id) && withExtra.tasks[withExtra.tasks[ea.id].next].due > addDays(DAY, 1));
 }
 
-// collisions: two phones claiming at the same moment, before either has synced
+// a housemate who joins today waits until tomorrow; before that, whoever is there shares the day
 {
-  let clash = 0, mixed = 0;
-  for (let i = 0; i < 40; i++) {
-    const day = addDays(DAY, i), s = seeded(day);
-    const a = dailyTasks(s, 'p_a', day, 1).all.map((t) => t.id), b = dailyTasks(s, 'p_b', day, 2).all.map((t) => t.id);
-    if (a.some((id) => b.includes(id))) clash++;
-    if (a.length !== DAILY || b.length !== DAILY) mixed++;
+  const s = seeded(DAY), plan = planDay(s, DAY);
+  const joined = { ...s, people: { ...s.people, p_c: { id: 'p_c', name: 'C', updatedAt: 5, joined: DAY } } };
+  check('a new housemate does not change today\'s lists', JSON.stringify({ a: planDay(joined, DAY).p_a, b: planDay(joined, DAY).p_b }) === JSON.stringify({ a: plan.p_a, b: plan.p_b }) && !('p_c' in planDay(joined, DAY)));
+  check('from the next day all three share', Object.keys(planDay(joined, addDays(DAY, 1))).length === 3);
+  const fresh = { ...seedState(DAY), people: { p_a: { id: 'p_a', name: 'A', updatedAt: 1, joined: DAY }, p_b: { id: 'p_b', name: 'B', updatedAt: 1, joined: DAY } } };
+  check('on the first day everybody takes part', Object.values(planDay(fresh, DAY)).every((ids) => ids.length === DAILY));
+  check('one housemate alone gets a full day', planDay({ ...seedState(DAY), people: { p_x: { id: 'p_x', name: 'X', updatedAt: 1 } } }, DAY).p_x.length === DAILY);
+}
+
+// many days: two and three housemates working through the list, syncing only at the end of each day
+for (const names of [['p_a', 'p_b'], ['p_a', 'p_b', 'p_c']]) {
+  let s = { ...seedState(DAY), people: Object.fromEntries(names.map((n) => [n, { id: n, name: n, updatedAt: 1 }])) };
+  let clash = 0, dupKind = 0, short = 0, same = 0, overdue = 0;
+  for (let i = 0; i < 60; i++) {
+    const day = addDays(DAY, i), plan = planDay(s, day);
+    // a second device holding the same synced state, with a different object identity and key order
+    const copy = JSON.parse(JSON.stringify({ ...s, tasks: Object.fromEntries(Object.entries(s.tasks).reverse()) }));
+    if (JSON.stringify(planDay(copy, day)) !== JSON.stringify(plan)) same++;
+    const ids = Object.values(plan).flat();
+    if (new Set(ids).size !== ids.length) clash++;
+    for (const n of names) {
+      if (new Set(kindsOf(s, plan[n])).size !== plan[n].length) dupKind++;
+      if (plan[n].length < DAILY) short++;
+    }
+    for (const n of names) s = finishAll(s, n, day, plan[n]);
   }
-  check('two housemates claiming at once never pick the same task (40 days)', clash === 0 && mixed === 0);
-  const s1 = seeded(DAY), s2 = seeded(addDays(DAY, 1));
-  const first = (s, d) => dailyTasks(s, 'p_a', d, 1).all.map((t) => t.id).join();
-  check('the split is the same on every device and changes with the day', first(s1, DAY) === first(seeded(DAY), DAY));
-  check('one housemate alone still gets everything', dailyTasks(seedState(DAY), 'p_x', DAY, 1).all.length === DAILY);
-  void s2;
+  overdue = Math.max(0, ...openTasks(s).map((t) => (new Date(addDays(addDays(DAY, 60), 0)) - new Date(t.due)) / 864e5 / 1));
+  check(`${names.length} housemates, 60 days: no overlap, no repeated kind, same plan on every device`, clash === 0 && dupKind === 0 && same === 0);
+  // The list only holds so much work: with three housemates some days have fewer than six tasks due, and nobody gets a doubled-up day then.
+  check(`${names.length} housemates, 60 days: days with a short list stay rare (${short} of ${60 * names.length})`, names.length > 2 || short <= 12);
+  void overdue;
 }
 
 // plan: mopping waits for vacuuming of that room
@@ -97,14 +132,14 @@ const seeded = (d) => ({ ...seedState(d), people: { ...P } });
   s.tasks.m = task('m', 'Dweilen', 1, { icon: 'dweil', project: 'r', due: addDays(DAY, -1) });
   const first = ranked(s, DAY, -.25).map((t) => t.id);
   check('a due mop is not offered on a dusty floor, its room is vacuumed first', !first.includes('m') && first.includes('v'));
-  const [vd] = finish(s.tasks.v, 'p_a', DAY, true, new Date(`${DAY}T10:00:00`).getTime());
+  const [vd] = finish(s.tasks.v, 'p_a', DAY, new Date(`${DAY}T10:00:00`).getTime());
   check('after vacuuming the mop is offered', ranked(withTasks(s, [vd]), DAY, -.25).some((t) => t.id === 'm'));
 }
 
 // notifications: only what someone else finished since the last look
 {
   const s = seedState(DAY);
-  const [d] = finish(s.tasks.t_seed1, 'p_b', DAY, true, 1000);
+  const [d] = finish(s.tasks.t_seed1, 'p_b', DAY, 1000);
   const first = newlyDoneByOthers(s, 'p_a', undefined, 1000);
   check('first look reports nothing', first.fresh.length === 0);
   const after = withTasks(s, [d]);
@@ -144,26 +179,21 @@ const seeded = (d) => ({ ...seedState(d), people: { ...P } });
   check('syncing again changes nothing', again.pushed === 0);
 }
 
-// sync: both housemates start fresh, claim today, one finishes a task
+// sync: both housemates start fresh, A finishes a task, B syncs: the day split is the same on both
 {
   const store = memoryStore();
   const A = seeded(DAY), B = seeded(DAY);
-  const ca = dailyTasks(A, 'p_a', DAY, 100).fresh;
-  const [d, n] = finish(ca[0], 'p_a', DAY, true, 200);
-  const A2 = withTasks(A, [...ca.slice(1), d, n]);
-  const cb = dailyTasks(B, 'p_b', DAY, 150).fresh; // B picks without seeing A: overlap is possible
-  const B2 = withTasks(B, cb);
+  const plan = planDay(A, DAY);
+  const A2 = finishAll(A, 'p_a', DAY, [plan.p_a[0]], 200);
   const ra = await syncState(store, A2, null);
-  const rb = await syncState(store, B2, null);
+  const rb = await syncState(store, B, null);
   const ra2 = await syncState(store, ra.state, ra.base);
   check('both devices end up with the same tasks', JSON.stringify(Object.keys(rb.state.tasks).sort()) === JSON.stringify(Object.keys(ra2.state.tasks).sort()));
   check('no duplicated seed tasks', openTasks(rb.state).filter((t) => t.title === 'Wc schoonmaken').length === 1);
-  check('the finished task and its follow-up arrive', rb.state.tasks[d.id].done === 200 && !!rb.state.tasks[n.id]);
-  // If both claimed the same task, the later claim wins on both devices; each tops up to its daily number.
-  const owners = Object.values(rb.state.tasks).filter((t) => t.today === DAY && !t.done).map((t) => t.assignee);
-  check('every claimed task has one owner', owners.every((o) => o === 'p_a' || o === 'p_b'));
-  const topped = dailyTasks(rb.state, 'p_b', DAY, 900);
-  check('after syncing a housemate still gets a full day', topped.all.length === DAILY);
+  const d = A2.tasks[plan.p_a[0]];
+  check('the finished task and its follow-up arrive', rb.state.tasks[d.id].done === at(DAY, 200) && !!rb.state.tasks[d.next]);
+  check('after syncing nobody\'s list changed', JSON.stringify(planDay(rb.state, DAY)) === JSON.stringify(plan) && JSON.stringify(planDay(ra2.state, DAY)) === JSON.stringify(plan));
+  check('a housemate still has a full day after syncing', planned(rb.state, 'p_b', DAY).length === DAILY);
 }
 
 // the same scenario through each real host adapter, against the library's fake servers

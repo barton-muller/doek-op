@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Dialog } from '../Dialog';
 import type { Task } from '../model';
 import { useMe } from '../me';
-import { FREQ, KINDS, claims, dateKey, freqOf, guess, keyToDate, label, load, newTask, nextDue, openTasks, people, rooms, roomName } from '../plan';
+import { FREQ, KINDS, dateKey, freqOf, guess, keyToDate, label, load, newTask, nextDue, openTasks, people, planned, rooms, roomName } from '../plan';
 import { useStore } from '../store';
 import { Sprite } from '../stage/Stage';
 import { Fab } from '../ui';
@@ -24,7 +24,7 @@ export function Tasks() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const today = dateKey(new Date());
   const { me } = useMe();
-  const others = people(state).filter((p) => p.id !== me?.id).map((p) => [p, claims(state, p.id, today)] as const).filter(([, ts]) => ts.length);
+  const others = people(state).filter((p) => p.id !== me?.id).map((p) => [p, planned(state, p.id, today)] as const).filter(([, ts]) => ts.length);
   const all = openTasks(state).sort((a, b) => a.created - b.created);
   const set = (patch: Partial<Draft>) => setDraft((d) => d && { ...d, ...patch });
   const close = () => setDraft(null);

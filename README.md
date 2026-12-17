@@ -32,7 +32,7 @@ Saved on the device and, once you connect it, in a private git repo of your choi
 Sharing with your housemate:
 1. Make a private repo (for example `huis-data`) and add the other person as a collaborator with write access.
 2. On both phones: Settings, sign in, choose the same repo, type your name. The same name on a second device is the same person. More than two housemates works.
-3. Who gets which task follows from a hash of the day and the task id, so every device computes the same split and two phones never take the same task. Someone with nothing left of their own takes one from another.
+3. Nothing about the split is stored. Every device works out the same lists from the shared task list, the date and the housemates, using only what was agreed at the end of the day before. Housemates take turns picking the most urgent task, so nobody shares a task and nobody gets two of the same kind on one day. It does not matter who opens the app first, or whether anyone is online. A housemate who joins today shares the tasks from tomorrow.
 
 ## Features
 - **The curtain:** one screen a day with your two tasks, a pixel-art curtain, and sound when you open the curtain and tick something off.

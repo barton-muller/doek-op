@@ -1,4 +1,4 @@
-import { people } from './plan';
+import { dateKey, people } from './plan';
 import { usePrefs } from './prefs';
 import { useStore } from './store';
 
@@ -14,7 +14,7 @@ export function useMe() {
     if (!name) return;
     if (me) { if (me.name !== name) put('people', { id: me.id, name }); return; }
     const hit = all.find((p) => p.name.toLowerCase() === name.toLowerCase());
-    setPrefs({ me: hit ? hit.id : put('people', { name }) });
+    setPrefs({ me: hit ? hit.id : put('people', { name, joined: dateKey(new Date()) }) });
   };
   const forget = () => setPrefs({ me: undefined });
   return { me, all, setName, forget };

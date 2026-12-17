@@ -29,7 +29,8 @@ Push to `main`: `.github/workflows/deploy.yml` builds and publishes to GitHub Pa
 - Frame is Material (mtrl). `src/stage/` is custom pixel artwork with fixed colours: the one place hard-coded hex is allowed. Nothing outside it uses its classes (`.stage-art`).
 - Logic is in `src/plan.ts` (pure, Node-tested). Records are merged onto the old one by `put`, so clear a field with `undefined`, not `delete`.
 - Seed records have fixed ids and `updatedAt: 1`, so two devices that both start fresh merge without duplicates.
-- No seeded people: each person types a name on their device (`src/me.ts`). Daily tasks are split by `hash(day + task id) % people` in `plan.ts`.
+- No seeded people: each person types a name on their device (`src/me.ts`). The day's lists are derived, never stored: `planDay` in `plan.ts` works them out from the start-of-day state (today's completions taken back out), the date and the housemates, so finishing a task or syncing never changes anyone's list. Housemates pick in turn, most urgent first, never two tasks of one kind each. A person who joined today (`Person.joined`) shares from tomorrow. Extras ("Nog een") come from a per-person hash share of what is left.
+- The celebration (`src/stage/party.ts`) is drawn on a small canvas scaled up without smoothing, with a bitmap font: pixel art, no DOM text.
 - Vandaag is one non-scrolling screen: the stage plus a dock of pixel buttons on the closed curtain. "Toch niet gedaan" takes back only the last finished task.
 - Per-device settings (who am I, sound, reminders) live in `src/prefs.ts`, never in the repo.
 - Notifications: `src/notify.ts` (Tauri plugin on Android, Notification API in the browser), `src/Notifier.tsx`.

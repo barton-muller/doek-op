@@ -83,7 +83,6 @@ export const roomName = (s: State, t: Task) => roomsOf(t).map((id, i) => { const
 export const label = (s: State, t: Task) => (roomName(s, t) ? `${t.title} ${roomName(s, t).toLowerCase()}` : t.title);
 export const people = (s: State): Person[] => Object.values(s.people).filter((p) => !p.deleted).sort((a, b) => (a.id < b.id ? -1 : 1));
 export const rooms = (s: State): Room[] => Object.values(s.rooms).filter((r) => !r.deleted).sort((a, b) => (a.id < b.id ? -1 : 1));
-export const claims = (s: State, me: string, day: string) => liveTasks(s).filter((t) => t.today === day && t.assignee === me);
 
 // ---- seed (people are not seeded: each person types their name on their own device) ----
 // deterministic ids, so two devices that both seed produce the same records and merge without duplicates ----
@@ -126,6 +125,10 @@ export function seedState(day: string): State {
 }
 
 // ---- who does what today ----
+// Nothing about the split is stored. Every device works it out from the shared list, the date and the housemates, so two phones that
+// never talk to each other still get the same answer. The answer depends only on what was agreed at the end of yesterday: what was done
+// today is taken back out first (`startOfDay`), so finishing a task never changes anybody's list.
+
 // Ranked by lateness relative to the task's own interval, so an overloaded list stretches every interval by the same factor.
 const lateness = (t: Task, d: string) => diffDays(d, t.due) / FREQ[freqOf(t)][2];
 const vacuumed = (s: State, room: string | undefined, d: string) => !!room && liveTasks(s).some((t) => t.done && t.icon === 'stofzuiger' && roomsOf(t).includes(room) && diffDays(d, dateKey(new Date(t.done!))) <= VACUUM_FRESH_DAYS);
@@ -141,59 +144,82 @@ export function ranked(s: State, d: string, threshold: number): Task[] {
     const mops = pool.filter((m) => m.icon === 'dweil' && roomsOf(t).includes(m.project!) && !vacuumed(s, m.project, d) && lateness(m, d) >= -2 / FREQ[freqOf(m)][2]);
     return Math.max(lateness(t, d), ...mops.map((m) => lateness(m, d)));
   };
-  return pool.filter((t) => t.today !== d).map((t) => [t, score(t)] as const)
+  return pool.map((t) => [t, score(t)] as const)
     .filter(([t, v]) => v >= (threshold === -.25 ? Math.max(threshold, -2 / FREQ[freqOf(t)][2]) : threshold))
-    .sort((a, b) => b[1] - a[1] || a[0].created - b[0].created || label(s, a[0]).localeCompare(label(s, b[0]))).map(([t]) => t);
+    .sort((a, b) => b[1] - a[1] || a[0].created - b[0].created || a[0].id.localeCompare(b[0].id)).map(([t]) => t);
 }
 
-const claimed = (t: Task, me: string, d: string, now: number): Task => ({ ...t, today: d, assignee: me, updatedAt: now });
 export const withTasks = (s: State, ts: Task[]): State => ({ ...s, tasks: { ...s.tasks, ...Object.fromEntries(ts.map((t) => [t.id, t])) } });
-
-// Who gets which task is decided by a hash of the day and the task id, so every device computes the same split without talking:
-// with n housemates, task t belongs to person (hash(day + t.id) mod n), and the split changes every day. Each person claims their own
-// tasks first (most overdue first) and only takes someone else's when none of theirs are left. Two phones that claim at the same moment
-// therefore pick different tasks, unless one of them has run out of its own.
 const hash = (str: string) => { let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return h >>> 0; };
-export function ownedBy(s: State, me: string, d: string, pool: Task[]): Task[] {
-  const ps = people(s), i = ps.findIndex((p) => p.id === me);
-  return ps.length < 2 || i < 0 ? pool : pool.filter((t) => hash(d + t.id) % ps.length === i);
-}
-const pickFor = (s: State, me: string, d: string, threshold: number) => { const pool = ranked(s, d, threshold); return ownedBy(s, me, d, pool)[0] ?? pool[0]; };
 
-// Claims tasks for `me` until the daily number is reached. Returns the claimed tasks and which of them are new (to put).
-export function dailyTasks(s: State, me: string, d: string, now = Date.now()): { all: Task[]; fresh: Task[] } {
-  const fresh: Task[] = [];
-  let cur = s;
-  while (claims(cur, me, d).length < DAILY) {
-    const pick = pickFor(cur, me, d, -.25);
-    if (!pick) break;
-    const c = claimed(pick, me, d, now);
-    fresh.push(c);
-    cur = withTasks(cur, [c]);
+// The state as it was when day `d` began: what was finished today is open again and its follow-up is gone.
+export function startOfDay(s: State, d: string): State {
+  const tasks = { ...s.tasks };
+  for (const t of Object.values(s.tasks)) {
+    if (!t.done || t.deleted || dateKey(new Date(t.done)) !== d) continue;
+    tasks[t.id] = { ...t, done: undefined, doneBy: undefined, next: undefined };
+    if (t.next) delete tasks[t.next];
   }
-  return { all: claims(cur, me, d), fresh };
-}
-// One extra task for someone who wants to do more.
-export function extraTask(s: State, me: string, d: string, now = Date.now()): Task | null {
-  const pick = pickFor(s, me, d, -.6);
-  return pick ? claimed(pick, me, d, now) : null;
+  return { ...s, tasks };
 }
 
-export const isFinished = (s: State, me: string, d: string) => {
-  const mine = claims(s, me, d), done = mine.filter((t) => t.done);
-  return done.length > 0 && done.length === mine.length && (done.length >= DAILY || !ranked(s, d, -.25).length);
+// Who shares today's tasks. Someone who joined today waits until tomorrow, so a new housemate does not reshuffle the others'
+// lists in the middle of a day. On the very first day everybody who is there takes part.
+export function housemates(s: State, d: string): Person[] {
+  const all = people(s), settled = all.filter((p) => !p.joined || p.joined < d);
+  return settled.length ? settled : all;
+}
+
+// Task ids for every housemate today: DAILY each, no task twice, and nobody gets two tasks of the same kind (two kinds of vacuuming
+// in different rooms count as the same kind). Housemates pick in turn from the most urgent task down, and the order
+// changes every day and every round, so nobody always gets the biggest jobs.
+export function planDay(s: State, d: string): Record<string, string[]> {
+  const ps = housemates(s, d), out: Record<string, string[]> = Object.fromEntries(ps.map((p) => [p.id, []]));
+  if (!ps.length) return out;
+  const pool = ranked(startOfDay(s, d), d, -.25), taken = new Set<string>(), kinds = new Map(ps.map((p) => [p.id, new Set<string>()]));
+  const shift = hash(d) % ps.length;
+  for (let round = 0; round < DAILY; round++) {
+    const order = ps.map((_, i) => ps[(i + shift) % ps.length]);
+    if (round % 2) order.reverse();
+    for (const p of order) {
+      const t = pool.find((x) => !taken.has(x.id) && !kinds.get(p.id)!.has(x.icon));
+      if (!t) continue;
+      taken.add(t.id); kinds.get(p.id)!.add(t.icon); out[p.id].push(t.id);
+    }
+  }
+  return out;
+}
+// Today's tasks for `me`, as they are now (finished or not).
+export const planned = (s: State, me: string, d: string): Task[] => (planDay(s, d)[me] ?? []).map((id) => s.tasks[id]).filter(Boolean);
+
+// One extra task for someone who wants to do more: not on anybody's list today, not done yet, and picked from this person's share
+// of the rest (by a hash of the day and the task), so two housemates who both ask for more get different tasks. `skip` holds the
+// extras this person already has open on screen.
+export function extraTask(s: State, me: string, d: string, skip: string[] = []): Task | null {
+  const taken = new Set(Object.values(planDay(s, d)).flat()), ps = people(s), i = ps.findIndex((p) => p.id === me);
+  for (const t of ranked(startOfDay(s, d), d, -.6)) {
+    const cur = s.tasks[t.id];
+    if (!cur || cur.done || taken.has(t.id) || skip.includes(t.id)) continue;
+    if (ps.length < 2 || i < 0 || hash(d + '+' + t.id) % ps.length === i) return cur;
+  }
+  return null;
+}
+
+// Finished: everything on today's list is done, by anyone (a housemate may have done one of them as an extra). `extras` are
+// the extra tasks this person has asked for on this device; they count too.
+export const isFinished = (s: State, me: string, d: string, extras: string[] = []) => {
+  const all = [...planned(s, me, d), ...extras.map((id) => s.tasks[id]).filter(Boolean)];
+  return all.length > 0 && all.every((t) => t.done);
 };
 
 // Finishing makes the next one; the interval counts from the day it was done.
-export function finish(t: Task, me: string, d: string, keepClaim: boolean, now = Date.now()): Task[] {
+export function finish(t: Task, me: string, d: string, now = Date.now()): Task[] {
   const next = newTask(t.title, freqOf(t), nextDue(d, t.repeat), { project: t.project, rooms: t.rooms, icon: t.icon, notes: t.notes }, now);
-  const done: Task = { ...t, done: now, doneBy: me, next: next.id, updatedAt: now };
-  if (!keepClaim) { done.today = undefined; done.assignee = undefined; } // `put` merges onto the old record, so clear with undefined
-  return [done, next];
+  return [{ ...t, done: now, doneBy: me, next: next.id, updatedAt: now }, next];
 }
-// Reverses `finish`: reopens the task (back in its claim) and tombstones the follow-up.
-export function unfinish(s: State, doneTask: Task, claim: { today?: string; assignee?: string }, now = Date.now()): Task[] {
-  const reopened: Task = { ...doneTask, ...claim, updatedAt: now };
+// Reverses `finish`: reopens the task and tombstones the follow-up. `put` merges onto the old record, so clear with undefined.
+export function unfinish(s: State, doneTask: Task, now = Date.now()): Task[] {
+  const reopened: Task = { ...doneTask, updatedAt: now };
   reopened.done = reopened.doneBy = reopened.next = undefined;
   const next = doneTask.next ? s.tasks[doneTask.next] : undefined;
   return next && !next.deleted ? [reopened, { ...next, deleted: true, updatedAt: now }] : [reopened];

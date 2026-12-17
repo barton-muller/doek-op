@@ -31,6 +31,20 @@ test('open the curtain, finish both, lights go down, take back only the last', a
   await expect(page.locator('.stage-art .card.done')).toHaveCount(0);
 });
 
+test('after finishing, one more task can be asked for and is not on the list', async ({ page }) => {
+  await choose(page);
+  const checks = await doAll(page);
+  const titles = await page.locator('.stage-art .card h2').allTextContents();
+  await checks.first().click();
+  await page.waitForTimeout(3000);
+  await checks.nth(1).click();
+  await expect(page.getByText('Klaar voor vandaag')).toBeVisible({ timeout: 12_000 });
+  await page.waitForTimeout(2000); // the celebration is still running
+  await page.getByRole('button', { name: 'Ik heb zin om meer schoon te maken' }).click();
+  await expect(page.locator('.stage-art .card')).toHaveCount(1);
+  expect(titles).not.toContain(await page.locator('.stage-art .card h2').textContent());
+});
+
 test('log another task you did', async ({ page }) => {
   await choose(page);
   await page.getByRole('button', { name: 'Ik heb een andere taak gedaan' }).click();
