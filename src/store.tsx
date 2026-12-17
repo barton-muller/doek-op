@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { SyncBase } from 'git-as-backend/merge';
 import { finishSignIn, loadAuth, type AuthState } from './auth';
 import { emptyState, id as newId, mergeState, type Kind, type Rec, type State } from './model';
-import { compact, seedState, dateKey } from './plan';
+import { compact, dateKey, duplicateFollowUps, seedState } from './plan';
 import { get, set } from './storage';
 import { configured, syncNow, type SyncConfig } from './sync';
 
@@ -84,7 +84,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       baseRef.current = out.base;
       void set('base', out.base);
       const merged = mergeState(stateRef.current, out.state); // edits made while syncing are kept
-      const old = compact(merged, dateKey(new Date())); // old finished tasks shrink to tombstones
+      const old = [...compact(merged, dateKey(new Date())), ...duplicateFollowUps(merged)]; // old finished tasks shrink to tombstones; double follow-ups go
       commit(old.length ? { ...merged, tasks: { ...merged.tasks, ...Object.fromEntries(old.map((t) => [t.id, t])) } } : merged);
       if (old.length) again.current = true; // push the tombstones
       const at = Date.now();

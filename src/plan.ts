@@ -214,9 +214,24 @@ export const isFinished = (s: State, me: string, d: string, extras: string[] = [
 
 // Finishing makes the next one; the interval counts from the day it was done.
 export function finish(t: Task, me: string, d: string, now = Date.now()): Task[] {
-  const next = newTask(t.title, freqOf(t), nextDue(d, t.repeat), { project: t.project, rooms: t.rooms, icon: t.icon, notes: t.notes }, now);
+  const next = newTask(t.title, freqOf(t), nextDue(d, t.repeat), { project: t.project, rooms: t.rooms, icon: t.icon, notes: t.notes, from: t.id }, now);
   return [{ ...t, done: now, doneBy: me, next: next.id, updatedAt: now }, next];
 }
+// Two phones that both finish the same task before syncing each make a follow-up. The merge keeps one `next` on the done record,
+// so the other follow-up is left over as a second open copy. This tombstones the extra copies: of the follow-ups of one task, the one
+// the done record points to stays (or the oldest, if none does). Tasks without `from` (seeded or typed in) are never touched.
+export function duplicateFollowUps(s: State, now = Date.now()): Task[] {
+  const groups = new Map<string, Task[]>();
+  for (const t of openTasks(s)) if (t.from) groups.set(t.from, [...(groups.get(t.from) ?? []), t]);
+  const out: Task[] = [];
+  for (const [from, ts] of groups) {
+    if (ts.length < 2) continue;
+    const keep = ts.find((t) => t.id === s.tasks[from]?.next) ?? [...ts].sort((a, b) => a.created - b.created || (a.id < b.id ? -1 : 1))[0];
+    for (const t of ts) if (t !== keep) out.push({ ...t, deleted: true, updatedAt: now });
+  }
+  return out;
+}
+
 // Reverses `finish`: reopens the task and tombstones the follow-up. `put` merges onto the old record, so clear with undefined.
 export function unfinish(s: State, doneTask: Task, now = Date.now()): Task[] {
   const reopened: Task = { ...doneTask, updatedAt: now };

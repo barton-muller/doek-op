@@ -2,7 +2,7 @@
 import { memoryStore, storeFromUrl } from 'git-as-backend/store';
 import { fakes } from 'git-as-backend/testing';
 import { FILE, emptyState, fromFiles, mergeFile, mergeState, toFiles } from '../src/model.ts';
-import { DAILY, addDays, compact, extraTask, finish, isFinished, liveTasks, newlyDoneByOthers, nextDue, openTasks, planDay, planned, ranked, seedState, unfinish, withTasks } from '../src/plan.ts';
+import { DAILY, addDays, compact, duplicateFollowUps, extraTask, finish, isFinished, liveTasks, newlyDoneByOthers, nextDue, openTasks, planDay, planned, ranked, seedState, unfinish, withTasks } from '../src/plan.ts';
 import { syncState } from '../src/syncCore.ts';
 
 let failed = 0;
@@ -177,6 +177,23 @@ for (const names of [['p_a', 'p_b'], ['p_a', 'p_b', 'p_c']]) {
   check('a delete on B reaches A as a tombstone', ra3.state.tasks.a?.deleted === true && rb2.pushed >= 1);
   const again = await syncState(store, ra3.state, ra3.base);
   check('syncing again changes nothing', again.pushed === 0);
+}
+
+// both phones finish the same task before syncing: one follow-up must go
+{
+  const store = memoryStore();
+  const base = seeded(DAY), x = base.tasks.t_seed1.id;
+  const A = finishAll(base, 'p_a', addDays(DAY, -1), [x], 100), B = finishAll(base, 'p_b', DAY, [x], 200);
+  const ra = await syncState(store, A, null);
+  const rb = await syncState(store, B, null);
+  const open = (st) => openTasks(st).filter((t) => t.from === x);
+  check('both follow-ups survive the merge', open(rb.state).length === 2);
+  const gone = duplicateFollowUps(rb.state, 900);
+  const merged = withTasks(rb.state, gone);
+  check('one follow-up is removed, the one the done task points to stays', gone.length === 1 && open(merged).length === 1 && open(merged)[0].id === rb.state.tasks[x].next);
+  check('removing is stable: nothing more to remove', duplicateFollowUps(merged, 901).length === 0);
+  check('seeded and typed-in tasks are never removed', duplicateFollowUps(seeded(DAY)).length === 0);
+  void ra;
 }
 
 // sync: both housemates start fresh, A finishes a task, B syncs: the day split is the same on both

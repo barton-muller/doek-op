@@ -10,7 +10,7 @@ export interface Repeat { every: number; unit: Unit }
 export interface Task extends Rec {
   title: string; icon: string; repeat: Repeat; due: string; created: number;
   project?: string; rooms?: string[]; notes?: string;
-  done?: number; doneBy?: string; next?: string;
+  done?: number; doneBy?: string; next?: string; from?: string;
 }
 export interface Room extends Rec { name: string }
 // `joined` is the day the person first typed their name (YYYY-MM-DD). They share the tasks from the next day on.
@@ -65,8 +65,8 @@ export const DATA_README = `# Data folder
 
 Written by the app. Each file holds one kind of record as JSON, keyed by id.
 
-- \`tasks.json\`: \`{ title, icon, repeat: { every, unit }, due: "YYYY-MM-DD", created, project?, rooms?, done?, doneBy?, next? }\`.
-  A repeating task is finished by setting \`done\` (epoch ms) and \`doneBy\`, and adding a new record for the next time.
+- \`tasks.json\`: \`{ title, icon, repeat: { every, unit }, due: "YYYY-MM-DD", created, project?, rooms?, done?, doneBy?, next?, from? }\`.
+  A repeating task is finished by setting \`done\` (epoch ms) and \`doneBy\`, and adding a new record for the next time (\`next\` on the done one, \`from\` on the new one).
 - \`rooms.json\`: \`{ name }\`
 - \`people.json\`: \`{ name, joined? }\`
 
