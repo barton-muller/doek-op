@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Dialog } from '../Dialog';
 import { useMe } from '../me';
 import type { Task } from '../model';
-import { FREQ, KINDS, PER_ROOM, dateKey, extraTask, finish, freqOf, isFinished, keyToDate, label, moreRooms, openTasks, planned, roomName, unfinish } from '../plan';
+import { FREQ, KINDS, PER_ROOM, dateKey, people, extraTask, finish, freqOf, isFinished, keyToDate, label, moreRooms, openTasks, planned, roomName, unfinish } from '../plan';
 import { usePrefs } from '../prefs';
 import { useStore } from '../store';
 import { Stage, type DockButton, type StageCard, type StageHandle } from '../stage/Stage';
@@ -27,7 +27,7 @@ function NameCard() {
 }
 
 export function Today() {
-  const { state, putMany } = useStore();
+  const { state, putMany, cfg, status, lastSynced, sync } = useStore();
   const { me } = useMe();
   const [prefs] = usePrefs();
   const [day, setDay] = useState(() => dateKey(new Date()));
@@ -113,6 +113,12 @@ export function Today() {
   const q = query.trim().toLowerCase();
   const others = openTasks(state).filter((t) => !q || label(state, t).toLowerCase().includes(q)).sort((a, b) => label(state, a).localeCompare(label(state, b))).slice(0, 60);
 
+  // The day's lists are worked out from the shared data, so a phone that has not synced today may disagree with the other one.
+  const startOfDay = keyToDate(day).setHours(0, 0, 0, 0);
+  const stale = people(state).length > 1 && (lastSynced ?? 0) < startOfDay;
+  const notice = !stale ? undefined : status === 'syncing' ? { label: 'Synchroniseren...', title: 'Bezig met synchroniseren', onClick: () => {} }
+    : { label: cfg ? 'Nog niet gesynct' : 'Niet gekoppeld', title: 'Je lijst kan afwijken van die van je huisgenoot. Tik om te synchroniseren', onClick: () => { if (cfg) void sync(); } };
+
   const dock: DockButton[] = [];
   if ((finished || !mine.length) && extraTask(state, me.id, day, extras)) dock.push({ id: 'more', label: 'Nog een', title: 'Ik heb zin om meer schoon te maken', onClick: more });
   dock.push({ id: 'other', label: 'Andere taak', title: 'Ik heb een andere taak gedaan', onClick: () => setSheet('other') });
@@ -120,7 +126,7 @@ export function Today() {
 
   return (
     <div className="today">
-      <Stage ref={stage} open={open} dim={finished} cards={cards} hint={hint} dock={dock} onUndo={undos.length ? back : undefined} onTap={tap} onCheck={check} />
+      <Stage ref={stage} open={open} dim={finished} cards={cards} hint={hint} dock={dock} notice={notice} onUndo={undos.length ? back : undefined} onTap={tap} onCheck={check} />
       <Dialog open={sheet === 'rooms'} title="Meer kamers gedaan" onClose={closeSheet}
         actions={<><m-button variant="text" onClick={closeSheet}>Annuleren</m-button><m-button variant="filled" disabled={picked.length ? undefined : true} onClick={confirmSheet}>Klaar</m-button></>}>
         <div className="pick-list">

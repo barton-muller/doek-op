@@ -87,7 +87,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const old = compact(merged, dateKey(new Date())); // old finished tasks shrink to tombstones
       commit(old.length ? { ...merged, tasks: { ...merged.tasks, ...Object.fromEntries(old.map((t) => [t.id, t])) } } : merged);
       if (old.length) again.current = true; // push the tombstones
-      setLastSynced(Date.now());
+      const at = Date.now();
+      setLastSynced(at);
+      void set('lastSynced', at); // kept on the device so a stale sync can be noticed after a restart
       setStatus('idle');
       setMessage('');
     } catch (e) {
@@ -189,6 +191,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       cfgRef.current = c;
       setCfgState(c);
       baseRef.current = (await get<SyncBase>('base')) ?? null;
+      setLastSynced((await get<number>('lastSynced')) ?? null);
       setStatus(configured(c) ? 'idle' : 'off');
       try { setAuth((await finishSignIn()) ?? (await loadAuth())); } catch (e) { setMessage(errText(e)); }
       setReady(true);

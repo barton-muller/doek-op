@@ -23,6 +23,7 @@ interface Props {
   cards: StageCard[]; // empty = a free day
   hint: string;
   dock: DockButton[]; // extra actions, drawn on the closed curtain
+  notice?: { label: string; title: string; onClick: () => void }; // small warning at the top of the closed curtain
   onUndo?: () => void; // "toch niet gedaan", bottom right of the closed curtain
   onTap: () => void;
   onCheck: (id: string) => void;
@@ -31,7 +32,7 @@ interface Props {
 
 // The animated stage: a pixel-art curtain over the day's task cards. Self-contained artwork, see stage.css.
 // Everything around it (top bar, navigation, dialogs) is Material.
-export function Stage({ open, dim, cards, hint, dock, onUndo, onTap, onCheck, ref }: Props) {
+export function Stage({ open, dim, cards, hint, dock, notice, onUndo, onTap, onCheck, ref }: Props) {
   const stage = useRef<HTMLDivElement>(null), cloth = useRef<HTMLCanvasElement>(null), valance = useRef<HTMLCanvasElement>(null);
   const party_ = useRef<HTMLCanvasElement>(null), yay = useRef<HTMLDivElement>(null);
   const curtain = useRef<Curtain>(undefined);
@@ -73,6 +74,7 @@ export function Stage({ open, dim, cards, hint, dock, onUndo, onTap, onCheck, re
         </button>
         {dim && !open && <div className="lights" aria-hidden="true"><span>Klaar voor vandaag</span></div>}
         <canvas ref={valance} className="valance" aria-hidden="true" />
+        {!open && notice && <button className="pbtn notice" aria-label={notice.title} onClick={notice.onClick}>{notice.label}</button>}
         {!open && onUndo && <button className="pbtn undo" onClick={onUndo}>Toch niet gedaan</button>}
         {!open && dock.length > 0 && (
           <div className="dock">

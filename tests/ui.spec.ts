@@ -45,6 +45,23 @@ test('after finishing, one more task can be asked for and is not on the list', a
   expect(titles).not.toContain(await page.locator('.stage-art .card h2').textContent());
 });
 
+test('with two housemates and no sync today, a notice warns that the list may differ', async ({ page }) => {
+  await choose(page);
+  await expect(page.getByRole('button', { name: /^Je lijst kan afwijken/ })).toHaveCount(0);
+  await page.evaluate(() => new Promise<void>((done) => {
+    const open = indexedDB.open('doekop-db');
+    open.onsuccess = () => {
+      const tx = open.result.transaction('keyval', 'readwrite'), st = tx.objectStore('keyval');
+      st.get('state').onsuccess = (e: any) => { const s = e.target.result; s.people.p_other = { id: 'p_other', name: 'Bas', updatedAt: 5 }; st.put(s, 'state'); };
+      tx.oncomplete = () => done();
+    };
+  }));
+  await page.reload();
+  const notice = page.getByRole('button', { name: /^Je lijst kan afwijken/ });
+  await expect(notice).toBeVisible();
+  await page.screenshot({ path: 'test-results/today-notice.png' });
+});
+
 test('log another task you did', async ({ page }) => {
   await choose(page);
   await page.getByRole('button', { name: 'Ik heb een andere taak gedaan' }).click();
@@ -70,6 +87,7 @@ test('add and delete a task', async ({ page }) => {
   await page.getByRole('textbox', { name: 'Taak' }).fill('Planten water geven');
   await page.getByRole('button', { name: 'Opslaan' }).click();
   await expect(page.getByText('Planten water geven')).toBeVisible();
+  await page.waitForTimeout(400); // the save to the device is asynchronous
   await page.reload();
   await expect(page.getByText('Planten water geven')).toBeVisible();
   await page.getByRole('button', { name: /Planten water geven/ }).click();

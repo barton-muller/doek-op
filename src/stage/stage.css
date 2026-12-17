@@ -36,6 +36,8 @@
 .stage-art .note { grid-area: note; margin: 4px 0 0; font: 12px/1.35 ui-monospace, Menlo, Consolas, monospace; justify-self: stretch; text-align: left; }
 .stage-art .dock { position: absolute; left: 8px; right: 8px; bottom: 10px; z-index: 4; display: flex; gap: 8px; justify-content: center; }
 .stage-art .dock .pbtn { flex: 1 1 0; min-width: 0; padding: 8px 4px; }
+.stage-art .notice { position: absolute; left: 50%; top: 62px; transform: translateX(-50%); z-index: 4; white-space: nowrap; background: #FFE27A; }
+.stage-art .notice:active { transform: translate(calc(-50% + 2px), 2px); }
 .stage-art .undo { position: absolute; right: 10px; bottom: 62px; z-index: 4; background: #FFE27A; }
 .stage-art .curtain:disabled { cursor: default; }
 .stage-art .curtain.dim canvas { filter: brightness(.45) saturate(.8); }
