@@ -1,7 +1,7 @@
 {
   "repo": "https://github.com/barton-muller/md3-git-app-starter.git",
-  "version": "v0.3.4",
-  "commit": "eaebb6a",
+  "version": "v0.3.5",
+  "commit": "0a69306",
   "skipChecks": [
     "hex"
   ]
